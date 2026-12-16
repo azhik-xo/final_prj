@@ -14,7 +14,6 @@ import {
   Clock,
   Footprints,
   Plus,
-  Sparkles,
   TrendingDown,
   AlertCircle,
   Info,
@@ -22,7 +21,10 @@ import {
   Sliders,
   Calendar,
   Zap,
-  ArrowRight
+  Bike,
+  Waves,
+  ChevronDown,
+  Gauge
 } from 'lucide-react';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
@@ -35,8 +37,7 @@ const DEFAULT_ACTIVITIES = [
     category: 'aerobic',
     met: 3.8,
     intensity: 'moderate',
-    defaultDuration: 30,
-    description: 'Steady aerobic walk. Stimulates insulin-independent muscle GLUT4 uptake.'
+    defaultDuration: 30
   },
   {
     id: 'light_jogging',
@@ -44,8 +45,7 @@ const DEFAULT_ACTIVITIES = [
     category: 'aerobic',
     met: 8.3,
     intensity: 'high',
-    defaultDuration: 20,
-    description: 'Vigorous aerobic stride. Higher rate of skeletal glycogen consumption.'
+    defaultDuration: 20
   },
   {
     id: 'cycling_moderate',
@@ -53,8 +53,7 @@ const DEFAULT_ACTIVITIES = [
     category: 'aerobic',
     met: 6.8,
     intensity: 'moderate',
-    defaultDuration: 25,
-    description: 'Continuous quadriceps and cardiovascular loading with predictable drawdown.'
+    defaultDuration: 25
   },
   {
     id: 'swimming_freestyle',
@@ -62,8 +61,7 @@ const DEFAULT_ACTIVITIES = [
     category: 'full_body',
     met: 7.0,
     intensity: 'high',
-    defaultDuration: 30,
-    description: 'Full-body resistance and aerobic conditioning across all major muscle groups.'
+    defaultDuration: 30
   },
   {
     id: 'resistance_training',
@@ -71,8 +69,7 @@ const DEFAULT_ACTIVITIES = [
     category: 'anaerobic',
     met: 5.0,
     intensity: 'moderate',
-    defaultDuration: 20,
-    description: 'Hypertrophic resistance training with delayed post-workout glucose clearance.'
+    defaultDuration: 20
   },
   {
     id: 'gentle_yoga',
@@ -80,10 +77,49 @@ const DEFAULT_ACTIVITIES = [
     category: 'flexibility',
     met: 2.5,
     intensity: 'low',
-    defaultDuration: 25,
-    description: 'Restorative movement that lowers cortisol without precipitous glucose drops.'
+    defaultDuration: 25
   }
 ];
+
+function getActivityIconMeta(activityId) {
+  switch (activityId) {
+    case 'brisk_walking':
+      return { Icon: Footprints, tone: 'bg-emerald-50 text-emerald-600 ring-emerald-200/80' };
+    case 'light_jogging':
+      return { Icon: Zap, tone: 'bg-rose-50 text-rose-600 ring-rose-200/80' };
+    case 'cycling_moderate':
+      return { Icon: Bike, tone: 'bg-sky-50 text-sky-600 ring-sky-200/80' };
+    case 'swimming_freestyle':
+      return { Icon: Waves, tone: 'bg-cyan-50 text-cyan-600 ring-cyan-200/80' };
+    case 'resistance_training':
+      return { Icon: Dumbbell, tone: 'bg-indigo-50 text-indigo-600 ring-indigo-200/80' };
+    case 'gentle_yoga':
+    default:
+      return { Icon: Heart, tone: 'bg-teal-50 text-teal-600 ring-teal-200/80' };
+  }
+}
+
+function getEffortBars(intensity) {
+  if (intensity === 'low') return 1;
+  if (intensity === 'high') return 3;
+  return 2;
+}
+
+function drawdownToAngle(drawdownMgDl) {
+  const drop = Math.min(120, Math.max(0, Math.abs(drawdownMgDl)));
+  return 180 - (drop / 120) * 180;
+}
+
+function polarXY(cx, cy, r, deg) {
+  const rad = (deg * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy - r * Math.sin(rad) };
+}
+
+function describeDrawdownArc(cx, cy, r, startDrop, endDrop) {
+  const start = polarXY(cx, cy, r, drawdownToAngle(startDrop));
+  const end = polarXY(cx, cy, r, drawdownToAngle(endDrop));
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
 
 // Local deterministic physiological drawdown calculator (0ms latency preview)
 function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlucose, rateOfChange = 0, weightKg = 70) {
@@ -103,31 +139,26 @@ function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlu
   const met = metMap[activityId] || 3.8;
   const intensityFactor = intensity === 'low' ? 0.7 : intensity === 'high' ? 1.35 : 1.0;
 
-  // Evaluate clinical safety interlocks
   let safetyStatus = 'safe';
   let isSafe = true;
   let title = 'Safe to Exercise';
-  let reason = `Blood glucose (${g} mg/dL) is within optimal clinical training window (90–250 mg/dL).`;
-  let actionProtocol = 'Target glycemic conditions optimal for physical training. Maintain consistent hydration.';
+  let actionProtocol = 'Glycemic window (90–250 mg/dL) optimal for training.';
 
   if (g < 90 || (g < 110 && roc < -1.5)) {
     safetyStatus = 'locked_hypo';
     isSafe = false;
     title = 'Exercise Locked: Low Glucose Level';
-    reason = `Current glucose is ${g} mg/dL (<90 mg/dL) with velocity ${roc} mg/dL/min.`;
-    actionProtocol = 'DO NOT EXERCISE. Physical exertion under hypoglycemia risks severe loss of consciousness. Consume 15g fast-acting carbohydrates immediately. Wait until blood glucose is steadily above 100 mg/dL.';
+    actionProtocol = 'DO NOT EXERCISE. Consume 15g fast-acting carbs immediately and wait until steadily >100 mg/dL.';
   } else if (g > 250) {
     safetyStatus = 'caution_hyper';
     if (intensity === 'high') {
       isSafe = false;
       title = 'Strenuous Exercise Locked: High Glucose Alert';
-      reason = `Current glucose is ${g} mg/dL (>250 mg/dL). Strenuous anaerobic exercise precipitates ketosis risk.`;
-      actionProtocol = 'High-intensity exercise is locked out. Hydrate with 500ml water and restrict to gentle walking.';
+      actionProtocol = 'High-intensity exercise locked (>250 mg/dL). Hydrate and restrict to gentle walking.';
     } else {
       isSafe = true;
       title = 'Exercise Caution: Elevated Blood Sugar';
-      reason = `Current glucose is ${g} mg/dL (>250 mg/dL). Restrict to low or moderate intensity.`;
-      actionProtocol = 'Gentle low-intensity exercise is permitted and can assist glucose clearance. Drink plenty of water.';
+      actionProtocol = 'Gentle low/moderate movement permitted with hydration.';
     }
   }
 
@@ -139,7 +170,6 @@ function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlu
   const projectedPostGlucose = Math.max(40, Math.min(400, Math.round((g + drawdown) * 10) / 10));
   const timeToNadir = dur + 10;
 
-  // 2-Hour trajectory
   const trajectory = [];
   for (let min = 0; min <= 120; min += 10) {
     let delta;
@@ -147,7 +177,7 @@ function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlu
       delta = drawdown * Math.sin((Math.PI / 2.0) * (min / Math.max(1, timeToNadir)));
     } else {
       const elapsed = min - timeToNadir;
-      const rebound = (-drawdown * 0.28) * (1.0 - Math.exp(-elapsed / 40.0));
+      const rebound = -drawdown * 0.28 * (1.0 - Math.exp(-elapsed / 40.0));
       delta = drawdown + rebound;
     }
     trajectory.push({
@@ -172,7 +202,6 @@ function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlu
     safetyStatus,
     isSafe,
     safetyTitle: title,
-    safetyReason: reason,
     actionProtocol,
     needsPreemptiveSnack,
     trajectory
@@ -180,7 +209,6 @@ function calculateLocalWorkoutImpact(activityId, duration, intensity, currentGlu
 }
 
 export default function WorkoutPlannerPage() {
-  // Current Simulation State & Form Inputs
   const [currentGlucose, setCurrentGlucose] = useState(135);
   const [rateOfChange, setRateOfChange] = useState(0.0);
   const [activityId, setActivityId] = useState('brisk_walking');
@@ -190,23 +218,19 @@ export default function WorkoutPlannerPage() {
   const [bodyWeightKg, setBodyWeightKg] = useState(70);
   const [injectSimulation, setInjectSimulation] = useState(true);
 
-  // Collections & Remote Telemetry
   const [loggedActivities, setLoggedActivities] = useState([]);
   const [presetActivities, setPresetActivities] = useState(DEFAULT_ACTIVITIES);
   const [guidelines, setGuidelines] = useState([
-    'Verify blood glucose before starting: 90–250 mg/dL is the target safe training zone.',
-    'Always carry 15g of fast-acting simple carbohydrates (juice, glucose tabs) during workouts.',
-    'For sessions longer than 45 minutes, consume a 15–20g complex carb + protein snack.',
-    'Stay hydrated: drink 250ml water every 20 minutes of moderate-to-vigorous exercise.',
-    'If blood sugar is >250 mg/dL, avoid high-intensity sprints to prevent counter-regulatory ketosis.'
+    'Verify blood glucose before starting: 90–250 mg/dL safe zone.',
+    'Carry 15g of fast-acting simple carbohydrates during sessions.',
+    'Add a 15–20g complex carb + protein snack if duration >45 mins.',
+    'Hydrate 250ml water every 20 mins; avoid sprints if >250 mg/dL.'
   ]);
 
-  // UI State
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const [selectedPresetId, setSelectedPresetId] = useState('brisk_walking');
 
-  // Real-Time Local AI Safety & Drawdown Calculation
   const localPrediction = useMemo(() => {
     return calculateLocalWorkoutImpact(
       activityId,
@@ -218,10 +242,8 @@ export default function WorkoutPlannerPage() {
     );
   }, [activityId, durationMinutes, intensity, currentGlucose, rateOfChange, bodyWeightKg]);
 
-  // Fetch initial activities and history
   const fetchData = useCallback(async () => {
     try {
-      // 1. Fetch Logged Activities
       const logsRes = await fetch(`${API_BASE}/api/v1/activity/logs?userId=usr_patient_03`);
       if (logsRes.ok) {
         const logsJson = await logsRes.json();
@@ -234,7 +256,6 @@ export default function WorkoutPlannerPage() {
     }
 
     try {
-      // 2. Fetch Reference Activities
       const actRes = await fetch(`${API_BASE}/api/v1/activity/activities`);
       if (actRes.ok) {
         const actJson = await actRes.json();
@@ -247,7 +268,6 @@ export default function WorkoutPlannerPage() {
     }
 
     try {
-      // 3. Fetch Guidelines
       const recRes = await fetch(`${API_BASE}/api/v1/activity/recommendations`);
       if (recRes.ok) {
         const recJson = await recRes.json();
@@ -264,7 +284,6 @@ export default function WorkoutPlannerPage() {
     fetchData();
   }, [fetchData]);
 
-  // Handle preset selection
   const handleSelectPreset = (preset) => {
     setSelectedPresetId(preset.id);
     setActivityId(preset.id);
@@ -273,11 +292,10 @@ export default function WorkoutPlannerPage() {
     setDurationMinutes(preset.defaultDuration || 30);
     setStatusMessage({
       type: 'info',
-      text: `Loaded preset: ${preset.name}. Review safety interlock and drawdown preview.`
+      text: `Loaded preset: ${preset.name}. Drawdown preview updated.`
     });
   };
 
-  // Submit and log workout
   const handleLogWorkout = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -319,13 +337,10 @@ export default function WorkoutPlannerPage() {
         setStatusMessage({
           type: localPrediction.isSafe ? 'success' : 'error',
           text: localPrediction.isSafe
-            ? `Workout "${activityName}" logged successfully! Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.${
-                injectSimulation ? ' Injected exercise drawdown event into live simulation.' : ''
-              }`
+            ? `Workout "${activityName}" logged! Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.`
             : `Exercise logged with Safety Warning: ${localPrediction.safetyTitle}`
         });
       } else {
-        // Fallback local persistence
         const localAct = {
           ...payload,
           _id: 'local_' + Date.now(),
@@ -338,7 +353,7 @@ export default function WorkoutPlannerPage() {
         setLoggedActivities((prev) => [localAct, ...prev]);
         setStatusMessage({
           type: localPrediction.isSafe ? 'success' : 'error',
-          text: `Workout recorded in local session. Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.`
+          text: `Workout "${activityName}" recorded locally. Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.`
         });
       }
     } catch {
@@ -354,124 +369,143 @@ export default function WorkoutPlannerPage() {
       setLoggedActivities((prev) => [fallbackAct, ...prev]);
       setStatusMessage({
         type: localPrediction.isSafe ? 'success' : 'error',
-        text: `Workout recorded in local session (offline). Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.`
+        text: `Workout "${activityName}" recorded in local session. Drawdown: ${localPrediction.estimatedDrawdownMgDl} mg/dL.`
       });
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Threshold bar calculations (40 - 400 scale)
+  const glucoseMarkerPct = Math.max(2, Math.min(98, ((Number(currentGlucose) - 40) / 360) * 100));
+  const hypoZonePct = ((90 - 40) / 360) * 100; // ~13.9%
+  const safeZonePct = ((250 - 90) / 360) * 100; // ~44.4%
+  const hyperZonePct = 100 - hypoZonePct - safeZonePct;
+
+  // Drawdown gauge geometry
+  const dCx = 100;
+  const dCy = 92;
+  const dR = 72;
+  const dropAngle = drawdownToAngle(localPrediction.estimatedDrawdownMgDl);
+  const dropDot = polarXY(dCx, dCy, dR, dropAngle);
+  const dropTip = polarXY(dCx, dCy, dR - 12, dropAngle);
+  const dropBase = polarXY(dCx, dCy, 28, dropAngle);
+
+  // Calorie ring progress (capped around 500 kcal)
+  const calR = 32;
+  const calC = 2 * Math.PI * calR;
+  const calRatio = Math.min(1, localPrediction.caloriesBurned / 400);
+  const calDash = calRatio * calC;
+
+  const isLockedHypo = localPrediction.safetyStatus === 'locked_hypo';
+  const isCautionHyper = localPrediction.safetyStatus === 'caution_hyper';
+
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Header Breadcrumb & Controls */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+    <div className="min-h-screen bg-slate-50 py-6 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Compact 1-Row Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                <Dumbbell className="w-3 h-3" />
+                <Dumbbell className="w-3 h-3" aria-hidden="true" />
                 Module M6
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                <ShieldAlert className="w-3 h-3" />
+                <ShieldAlert className="w-3 h-3" aria-hidden="true" />
                 Clinical Safety Interlocks
               </span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+              <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
                 source: simulation
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              AI Workout Planner & Glycemic Safety Engine
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              AI Workout Planner &amp; Glycemic Safety Engine
             </h1>
-            <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-              Simulate physical activity kinetics, enforce clinical hypoglycemia lockouts, and forecast
-              exercise-induced blood sugar drawdowns before beginning workouts.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Visual pre-workout safety dial, MET effort meters &amp; drawdown studio.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
             >
-              <Activity className="w-3.5 h-3.5 text-emerald-600" />
+              <Activity className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
               Patient Dashboard
             </Link>
             <Link
               href="/diet"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors"
             >
-              <Footprints className="w-3.5 h-3.5 text-amber-600" />
+              <Footprints className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
               Diet Planner
             </Link>
           </div>
         </div>
 
-        {/* Dynamic Clinical Safety Interlock Hero Banner (ADA Guidelines / ADR-010) */}
+        {/* Hero Visual Safety Interlock Dial + 40-400 Threshold Zone Bar */}
         <section
-          className={`rounded-2xl p-6 border shadow-sm transition-colors ${
-            localPrediction.safetyStatus === 'locked_hypo'
-              ? 'bg-rose-50 border-rose-300 text-rose-950'
-              : localPrediction.safetyStatus === 'caution_hyper'
-              ? 'bg-amber-50 border-amber-300 text-amber-950'
-              : 'bg-emerald-50 border-emerald-300 text-emerald-950'
+          className={`rounded-2xl p-5 border shadow-sm transition-colors space-y-4 ${
+            isLockedHypo
+              ? 'bg-gradient-to-br from-rose-50 to-white border-rose-300 text-rose-950'
+              : isCautionHyper
+              ? 'bg-gradient-to-br from-amber-50 to-white border-amber-300 text-amber-950'
+              : 'bg-gradient-to-br from-emerald-50 to-white border-emerald-300 text-emerald-950'
           }`}
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex items-start gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {/* Visual Traffic-Light Status Dial */}
               <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
-                  localPrediction.safetyStatus === 'locked_hypo'
-                    ? 'bg-rose-600 text-white'
-                    : localPrediction.safetyStatus === 'caution_hyper'
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-emerald-600 text-white'
+                className={`w-16 h-16 rounded-2xl flex flex-col items-center justify-center shrink-0 shadow-sm text-white ${
+                  isLockedHypo ? 'bg-rose-600' : isCautionHyper ? 'bg-amber-600' : 'bg-emerald-600'
                 }`}
               >
-                {localPrediction.safetyStatus === 'locked_hypo' ? (
-                  <Lock className="w-6 h-6" />
-                ) : localPrediction.safetyStatus === 'caution_hyper' ? (
-                  <AlertCircle className="w-6 h-6" />
+                {isLockedHypo ? (
+                  <Lock className="w-5 h-5" aria-hidden="true" />
+                ) : isCautionHyper ? (
+                  <AlertCircle className="w-5 h-5" aria-hidden="true" />
                 ) : (
-                  <Unlock className="w-6 h-6" />
+                  <Unlock className="w-5 h-5" aria-hidden="true" />
                 )}
+                <span className="text-[10px] font-black tracking-widest mt-0.5">
+                  {isLockedHypo ? 'LOCKED' : isCautionHyper ? 'CAUTION' : 'GO'}
+                </span>
               </div>
 
               <div>
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                      localPrediction.safetyStatus === 'locked_hypo'
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                      isLockedHypo
                         ? 'bg-rose-200 text-rose-900'
-                        : localPrediction.safetyStatus === 'caution_hyper'
+                        : isCautionHyper
                         ? 'bg-amber-200 text-amber-900'
                         : 'bg-emerald-200 text-emerald-900'
                     }`}
                   >
-                    {localPrediction.safetyStatus === 'locked_hypo'
+                    {isLockedHypo
                       ? 'Clinical Lockout Active'
-                      : localPrediction.safetyStatus === 'caution_hyper'
+                      : isCautionHyper
                       ? 'Elevated Sugar Caution'
                       : 'Interlock Disengaged'}
                   </span>
-                  <span className="text-xs font-semibold text-slate-500 font-mono">
-                    Baseline: {currentGlucose} mg/dL {rateOfChange !== 0 ? `(${rateOfChange > 0 ? '+' : ''}${rateOfChange} mg/dL/min)` : ''}
+                  <span className="text-xs font-mono font-bold text-slate-700 bg-white/80 px-2 py-0.5 rounded border border-slate-200">
+                    Baseline: {currentGlucose} mg/dL {rateOfChange !== 0 ? `(${rateOfChange > 0 ? '+' : ''}${rateOfChange})` : ''}
                   </span>
                 </div>
 
-                <h2 className="text-lg sm:text-xl font-bold tracking-tight">
-                  {localPrediction.safetyTitle}
-                </h2>
-                <p className="text-xs sm:text-sm mt-1 max-w-2xl opacity-90 leading-relaxed">
-                  {localPrediction.actionProtocol}
-                </p>
+                <h2 className="text-lg font-bold tracking-tight">{localPrediction.safetyTitle}</h2>
+                <p className="text-xs mt-0.5 opacity-90">{localPrediction.actionProtocol}</p>
               </div>
             </div>
 
-            {/* Quick Blood Sugar Scenario Switcher for Simulator Testing */}
-            <div className="bg-white/80 backdrop-blur rounded-xl p-3 border border-slate-200/80 shrink-0 space-y-2">
-              <span className="text-[11px] font-semibold text-slate-700 block">
-                Test Simulation Glucose Scenario:
+            {/* Scenario Switcher Buttons */}
+            <div className="bg-white/90 rounded-xl p-3 border border-slate-200/80 shrink-0 space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                Simulate Pre-Workout Glucose Scenario
               </span>
               <div className="flex flex-wrap gap-1.5">
                 <button
@@ -480,9 +514,9 @@ export default function WorkoutPlannerPage() {
                     setCurrentGlucose(135);
                     setRateOfChange(0.0);
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
                     currentGlucose === 135
-                      ? 'bg-emerald-600 text-white shadow-sm'
+                      ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -494,9 +528,9 @@ export default function WorkoutPlannerPage() {
                     setCurrentGlucose(78);
                     setRateOfChange(-0.5);
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
                     currentGlucose === 78
-                      ? 'bg-rose-600 text-white shadow-sm'
+                      ? 'bg-rose-600 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -508,9 +542,9 @@ export default function WorkoutPlannerPage() {
                     setCurrentGlucose(105);
                     setRateOfChange(-2.2);
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
                     currentGlucose === 105 && rateOfChange < -1.5
-                      ? 'bg-rose-600 text-white shadow-sm'
+                      ? 'bg-rose-600 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -522,9 +556,9 @@ export default function WorkoutPlannerPage() {
                     setCurrentGlucose(265);
                     setRateOfChange(0.5);
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
                     currentGlucose === 265
-                      ? 'bg-amber-600 text-white shadow-sm'
+                      ? 'bg-amber-600 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
@@ -533,26 +567,37 @@ export default function WorkoutPlannerPage() {
               </div>
             </div>
           </div>
-        </section>
 
-        {/* Mandatory Clinical Simulation Disclaimer Banner (ADR-007 / ADR-010) */}
-        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3 shadow-sm">
-          <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-900 leading-relaxed">
-            <strong className="font-semibold block text-amber-950 mb-0.5">
-              Non-Clinical Exercise Simulation Boundary (ADR-007 / ADR-010)
-            </strong>
-            GlucoGuard is a software-based educational simulation prototype. This physical activity planner models
-            metabolic glucose drawdown using MET equations based on ADA standards. It does <strong>NOT</strong> provide
-            prescriptive medical clearance, cardiac stress testing, or insulin basal adjustments. Patients with Type 1 or
-            Type 2 diabetes must carry emergency glucose and consult their physician before changing exercise regimens.
+          {/* Horizontal 40-400 mg/dL Safety Threshold Bar */}
+          <div
+            data-testid="workout-threshold-bar"
+            role="img"
+            aria-label={`Glucose safety zone meter: current glucose ${currentGlucose} mg/dL relative to 90 mg/dL hypo lockout and 250 mg/dL hyper caution`}
+            className="bg-white/90 rounded-xl p-3 border border-slate-200/80 space-y-1.5"
+          >
+            <div className="relative h-3 w-full rounded-full overflow-hidden flex bg-slate-100">
+              <div style={{ width: `${hypoZonePct}%` }} className="bg-rose-500 h-full" title="Hypo Lockout (<90)" />
+              <div style={{ width: `${safeZonePct}%` }} className="bg-emerald-500 h-full" title="Safe Training Zone (90-250)" />
+              <div style={{ width: `${hyperZonePct}%` }} className="bg-amber-500 h-full" title="Ketone Caution (>250)" />
+              <div
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-900 border-2 border-white shadow-md transition-all"
+                style={{ left: `${glucoseMarkerPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+              <span className="text-rose-700 font-bold">40–89: Hypo Lockout</span>
+              <span className="text-emerald-700 font-bold">90–250: Safe Zone</span>
+              <span className="text-amber-700 font-bold">251–400: Caution</span>
+            </div>
           </div>
-        </div>
+        </section>
 
         {/* Status Toast Banner */}
         {statusMessage && (
           <div
-            className={`rounded-xl p-4 text-xs font-medium flex items-center justify-between border shadow-sm ${
+            role="status"
+            aria-live="polite"
+            className={`rounded-xl px-4 py-3 text-xs font-medium flex items-center justify-between border shadow-xs ${
               statusMessage.type === 'error'
                 ? 'bg-rose-50 text-rose-900 border-rose-200'
                 : statusMessage.type === 'info'
@@ -562,43 +607,47 @@ export default function WorkoutPlannerPage() {
           >
             <div className="flex items-center gap-2">
               {statusMessage.type === 'error' ? (
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
               ) : statusMessage.type === 'info' ? (
-                <Info className="w-4 h-4 text-sky-600 shrink-0" />
+                <Info className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
               )}
               <span>{statusMessage.text}</span>
             </div>
             <button
+              type="button"
               onClick={() => setStatusMessage(null)}
-              className="text-slate-400 hover:text-slate-600 ml-4 font-bold"
+              className="text-slate-500 hover:text-slate-700 ml-4 font-bold"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Section 1: 1-Click Reference Activity Presets */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        {/* Section 1: Visual Workout Presets with Effort Bars */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Dumbbell className="w-4 h-4 text-indigo-600" />
-                1-Click Calibrated Workout Presets
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Standardized aerobic and resistance activities calibrated with physiological MET values.
-              </p>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {presetActivities.length} calibrated routines
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Dumbbell className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+              1-Click Calibrated Workout Presets
+            </h2>
+            <span className="text-[11px] font-mono font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+              {presetActivities.length} routines
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {presetActivities.map((preset) => {
               const isSelected = selectedPresetId === preset.id;
+              const { Icon, tone } = getActivityIconMeta(preset.id);
+              const bars = getEffortBars(preset.intensity);
+              const barColor =
+                preset.intensity === 'low'
+                  ? 'bg-emerald-500'
+                  : preset.intensity === 'high'
+                  ? 'bg-rose-500'
+                  : 'bg-indigo-500';
               const intensityBadge =
                 preset.intensity === 'low'
                   ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -611,38 +660,53 @@ export default function WorkoutPlannerPage() {
                   key={preset.id}
                   type="button"
                   onClick={() => handleSelectPreset(preset)}
-                  className={`text-left p-4 rounded-xl border transition-all flex flex-col justify-between ${
+                  className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 hover:shadow-md ${
                     isSelected
-                      ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-500/20 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                      ? 'border-indigo-600 bg-gradient-to-br from-indigo-50/60 to-white ring-2 ring-indigo-500/20 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <span className="text-xs font-bold text-slate-900 line-clamp-1">
-                        {preset.name}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center shrink-0 ${tone}`}>
+                        <Icon className="w-4 h-4" aria-hidden="true" />
                       </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 border ${intensityBadge}`}
-                      >
-                        {preset.intensity}
-                      </span>
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-900 line-clamp-1 block">
+                          {preset.name}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          {preset.category}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-500 line-clamp-2 mb-3">
-                      {preset.description || `${preset.category} physical training routine.`}
-                    </p>
+
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0 border ${intensityBadge}`}>
+                      {preset.intensity}
+                    </span>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-600 font-mono">
-                    <span className="font-semibold text-slate-800">
-                      MET {preset.met}
-                    </span>
-                    <span>
-                      {preset.defaultDuration || 30} mins
-                    </span>
-                    <span className="capitalize text-slate-400">
-                      {preset.category}
-                    </span>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-mono text-slate-600">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-800">MET {preset.met}</span>
+                      <span>&bull; {preset.defaultDuration || 30}m</span>
+                    </div>
+
+                    {/* 3-Bar Visual Effort Signal Meter */}
+                    <div
+                      data-testid="effort-signal-meter"
+                      className="inline-flex items-end gap-0.5 h-3.5"
+                      title={`Effort level: ${preset.intensity}`}
+                    >
+                      {[1, 2, 3].map((lvl) => (
+                        <span
+                          key={lvl}
+                          className={`w-1.5 rounded-xs ${
+                            lvl === 1 ? 'h-1.5' : lvl === 2 ? 'h-2.5' : 'h-3.5'
+                          } ${lvl <= bars ? barColor : 'bg-slate-200'}`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </button>
               );
@@ -650,54 +714,52 @@ export default function WorkoutPlannerPage() {
           </div>
         </section>
 
-        {/* Section 2: Interactive Workout Logger & Real-Time Drawdown Gauge */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Custom Workout Form (7 cols) */}
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Sliders className="w-4 h-4 text-indigo-600" />
-                  Custom Workout Planning & Simulation
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Adjust duration and intensity to compute kinetic glucose drawdowns in real time.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-200">
+        {/* Section 2: Custom Form (6 cols) + Visual Exercise Impact Studio (6 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Custom Workout Form (6 cols) */}
+          <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-5">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                Custom Workout Planning &amp; Simulation
+              </h2>
+              <span className="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200">
                 MET Kinetics
               </span>
             </div>
 
-            <form onSubmit={handleLogWorkout} className="space-y-5">
-              {/* Routine Name & Base Activity */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Workout Session Title <span className="text-rose-500">*</span>
+            <form onSubmit={handleLogWorkout} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="sm:col-span-2 space-y-1">
+                  <label htmlFor="workout-title" className="block text-xs font-semibold text-slate-700">
+                    Workout Session Title <span className="text-rose-500" aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="workout-title"
+                    name="activityName"
                     type="text"
                     required
                     value={activityName}
                     onChange={(e) => setActivityName(e.target.value)}
                     placeholder="e.g. Afternoon Lakeside Jog"
-                    className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700">
+                <div className="space-y-1">
+                  <label htmlFor="workout-activity-type" className="block text-xs font-semibold text-slate-700">
                     Activity Type
                   </label>
                   <select
+                    id="workout-activity-type"
+                    name="activityId"
                     value={activityId}
                     onChange={(e) => {
                       setActivityId(e.target.value);
                       const match = presetActivities.find((a) => a.id === e.target.value);
                       if (match) setActivityName(match.name);
                     }}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 bg-white"
+                    className="w-full min-h-[42px] px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 bg-white"
                   >
                     {presetActivities.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -708,144 +770,148 @@ export default function WorkoutPlannerPage() {
                 </div>
               </div>
 
-              {/* Intensity Selector Pills */}
+              {/* Exertion Intensity Chips with Visual Bars */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
+                <span className="block text-xs font-semibold text-slate-700">
                   Workout Exertion Intensity
-                </label>
-                <div className="grid grid-cols-3 gap-3">
+                </span>
+                <div className="grid grid-cols-3 gap-2.5">
                   {[
-                    { id: 'low', label: 'Low Intensity', desc: 'Gentle, conversational pace' },
-                    { id: 'moderate', label: 'Moderate', desc: 'Elevated HR, light perspiration' },
-                    { id: 'high', label: 'High / Strenuous', desc: 'Vigorous anaerobic exertion' }
+                    { id: 'low', label: 'Low', bars: 1, color: 'bg-emerald-500' },
+                    { id: 'moderate', label: 'Moderate', bars: 2, color: 'bg-indigo-500' },
+                    { id: 'high', label: 'High', bars: 3, color: 'bg-rose-500' }
                   ].map((level) => (
                     <button
                       key={level.id}
                       type="button"
                       onClick={() => setIntensity(level.id)}
-                      className={`p-3 rounded-xl border text-left transition-all ${
+                      className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between ${
                         intensity === level.id
-                          ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20 text-indigo-950 shadow-sm'
+                          ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20 text-indigo-950 shadow-2xs'
                           : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50 text-slate-700'
                       }`}
                     >
-                      <span className="block text-xs font-bold capitalize">{level.label}</span>
-                      <span className="block text-[10px] text-slate-400 mt-0.5">{level.desc}</span>
+                      <span className="text-xs font-bold">{level.label}</span>
+                      <span className="inline-flex items-end gap-0.5 h-3.5" aria-hidden="true">
+                        {[1, 2, 3].map((b) => (
+                          <span
+                            key={b}
+                            className={`w-1 rounded-xs ${b === 1 ? 'h-1.5' : b === 2 ? 'h-2.5' : 'h-3.5'} ${
+                              b <= level.bars ? level.color : 'bg-slate-300'
+                            }`}
+                          />
+                        ))}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Duration Slider */}
-              <div className="space-y-1.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="space-y-1.5 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                    Workout Duration
+                  <label htmlFor="workout-duration" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+                    Duration
                   </label>
-                  <span className="text-xs font-bold text-indigo-900 font-mono">
-                    {durationMinutes} minutes
+                  <span className="text-xs font-bold text-indigo-900 bg-indigo-100/80 px-2 py-0.5 rounded font-mono">
+                    {durationMinutes} min
                   </span>
                 </div>
                 <input
+                  id="workout-duration"
+                  name="durationMinutes"
                   type="range"
                   min="5"
                   max="120"
                   step="5"
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                  className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
-                  <span>5 mins (Quick)</span>
-                  <span>45 mins (Standard)</span>
-                  <span>120 mins (Endurance)</span>
-                </div>
               </div>
 
-              {/* Starting Glucose & Weight Parameters */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-emerald-600" />
-                    Current Pre-Workout Glucose
+              {/* Starting Glucose & Body Weight */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1">
+                  <label htmlFor="workout-glucose" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                    Pre-Workout Glucose
                   </label>
                   <div className="relative">
                     <input
+                      id="workout-glucose"
+                      name="currentGlucose"
                       type="number"
                       min="40"
                       max="400"
                       value={currentGlucose}
                       onChange={(e) => setCurrentGlucose(Number(e.target.value))}
-                      className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 font-mono"
+                      className="w-full min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 font-mono"
                     />
-                    <span className="absolute right-3 top-2 text-xs text-slate-400 font-semibold">
-                      mg/dL
-                    </span>
+                    <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-semibold">mg/dL</span>
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <Heart className="w-3.5 h-3.5 text-rose-500" />
-                    Patient Body Weight
+                <div className="space-y-1">
+                  <label htmlFor="workout-weight" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                    <Heart className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />
+                    Body Weight
                   </label>
                   <div className="relative">
                     <input
+                      id="workout-weight"
+                      name="bodyWeightKg"
                       type="number"
                       min="40"
                       max="150"
                       value={bodyWeightKg}
                       onChange={(e) => setBodyWeightKg(Number(e.target.value))}
-                      className="w-full px-3.5 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 font-mono"
+                      className="w-full min-h-[40px] px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 text-slate-900 font-mono"
                     />
-                    <span className="absolute right-3 top-2 text-xs text-slate-400 font-semibold">
-                      kg
-                    </span>
+                    <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-semibold">kg</span>
                   </div>
                 </div>
               </div>
 
-              {/* Simulation Bridge Checkbox */}
-              <div className="pt-2">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
+              <div className="pt-1 flex items-center justify-between flex-wrap gap-3">
+                <label htmlFor="workout-bridge-toggle" className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
                   <input
+                    id="workout-bridge-toggle"
+                    name="injectSimulation"
                     type="checkbox"
                     checked={injectSimulation}
                     onChange={(e) => setInjectSimulation(e.target.checked)}
                     className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
                   />
                   <span>
-                    Bridge with Virtual CGM Engine: trigger <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px] text-slate-800">exercise</code> drawdown event on running simulator
+                    Trigger <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px] text-slate-800">exercise</code> event on Virtual CGM
                   </span>
                 </label>
-              </div>
 
-              {/* Submit Button */}
-              <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isLoading || (!localPrediction.isSafe && localPrediction.safetyStatus === 'locked_hypo')}
-                  className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-xs font-semibold text-white shadow-sm transition-all ${
-                    !localPrediction.isSafe && localPrediction.safetyStatus === 'locked_hypo'
+                  disabled={isLoading || (!localPrediction.isSafe && isLockedHypo)}
+                  className={`w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-sm transition-all ${
+                    !localPrediction.isSafe && isLockedHypo
                       ? 'bg-slate-400 cursor-not-allowed opacity-75'
                       : 'bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/50'
                   }`}
                 >
                   {isLoading ? (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      Evaluating & Persisting...
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      Evaluating...
                     </>
-                  ) : !localPrediction.isSafe && localPrediction.safetyStatus === 'locked_hypo' ? (
+                  ) : !localPrediction.isSafe && isLockedHypo ? (
                     <>
-                      <Lock className="w-3.5 h-3.5" />
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                       Locked: Hypoglycemia Countermeasure Required
                     </>
                   ) : (
                     <>
-                      <Plus className="w-3.5 h-3.5" />
-                      Log Workout Session & Apply Drawdown
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      Log Workout Session &amp; Apply Drawdown
                     </>
                   )}
                 </button>
@@ -853,99 +919,162 @@ export default function WorkoutPlannerPage() {
             </form>
           </div>
 
-          {/* Right Column: Real-Time Drawdown Gauge & 2-Hour Recovery Trajectory (5 cols) */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm relative overflow-hidden">
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-indigo-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Exercise Glycemic Impact
-                  </h3>
-                </div>
+          {/* Right Column: Visual Exercise Impact Studio (6 cols) */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <TrendingDown className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                  Exercise Glycemic Impact
+                </h2>
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                    localPrediction.safetyStatus === 'locked_hypo'
+                    isLockedHypo
                       ? 'bg-rose-50 text-rose-800 border-rose-200'
-                      : localPrediction.safetyStatus === 'caution_hyper'
+                      : isCautionHyper
                       ? 'bg-amber-50 text-amber-800 border-amber-200'
                       : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   }`}
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      localPrediction.safetyStatus === 'locked_hypo'
-                        ? 'bg-rose-500'
-                        : localPrediction.safetyStatus === 'caution_hyper'
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-500'
+                      isLockedHypo ? 'bg-rose-500' : isCautionHyper ? 'bg-amber-500' : 'bg-emerald-500'
                     }`}
+                    aria-hidden="true"
                   />
-                  {localPrediction.safetyStatus === 'locked_hypo'
-                    ? 'Hypo Lockout'
-                    : localPrediction.safetyStatus === 'caution_hyper'
-                    ? 'Hyper Caution'
-                    : 'Safe Exertion'}
+                  {isLockedHypo ? 'Hypo Lockout' : isCautionHyper ? 'Hyper Caution' : 'Safe Exertion'}
                 </span>
               </div>
 
-              {/* Primary Drawdown Metric Readout */}
-              <div className="py-6 flex flex-col items-center justify-center text-center">
-                <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1">
-                  Estimated Glucose Drawdown
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span
-                    className={`text-4xl sm:text-5xl font-black tracking-tight font-mono ${
-                      localPrediction.isSafe ? 'text-indigo-600' : 'text-slate-400'
-                    }`}
+              {/* Dual Visual Gauges: Drawdown Dial + Calorie Burn Ring */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div
+                  data-testid="workout-drawdown-gauge"
+                  className="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50/70 p-3.5 flex flex-col items-center justify-between text-center"
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Estimated Glucose Drawdown
+                  </span>
+
+                  <svg
+                    viewBox="0 0 200 108"
+                    className="w-full max-w-[190px] mt-1 overflow-visible"
+                    role="img"
+                    aria-label={`Glucose drawdown dial showing ${localPrediction.estimatedDrawdownMgDl} mg/dL, projected nadir ${localPrediction.projectedPostGlucose} mg/dL`}
                   >
-                    {localPrediction.estimatedDrawdownMgDl}
-                  </span>
-                  <span className="text-sm font-bold text-slate-500">mg/dL</span>
+                    <path d={describeDrawdownArc(dCx, dCy, dR, 0, 120)} fill="none" stroke="#f1f5f9" strokeWidth="12" strokeLinecap="round" />
+                    <path d={describeDrawdownArc(dCx, dCy, dR, 0, 35)} fill="none" stroke="#10b981" strokeWidth="10" />
+                    <path d={describeDrawdownArc(dCx, dCy, dR, 35, 70)} fill="none" stroke="#6366f1" strokeWidth="10" />
+                    <path d={describeDrawdownArc(dCx, dCy, dR, 70, 120)} fill="none" stroke="#f43f5e" strokeWidth="10" />
+                    <line
+                      x1={dropBase.x}
+                      y1={dropBase.y}
+                      x2={dropTip.x}
+                      y2={dropTip.y}
+                      stroke={localPrediction.isSafe ? '#4f46e5' : '#94a3b8'}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <circle cx={dropDot.x} cy={dropDot.y} r="7" fill="#4f46e5" opacity="0.2" />
+                    <circle cx={dropDot.x} cy={dropDot.y} r="4.5" fill={localPrediction.isSafe ? '#4f46e5' : '#94a3b8'} stroke="#ffffff" strokeWidth="1.5" />
+                  </svg>
+
+                  <div className="-mt-8">
+                    <div className="flex items-baseline justify-center gap-1">
+                      <span className={`text-3xl font-black font-mono ${localPrediction.isSafe ? 'text-indigo-600' : 'text-slate-400'}`}>
+                        {localPrediction.estimatedDrawdownMgDl}
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">mg/dL</span>
+                    </div>
+                    <div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono font-semibold text-[11px]">
+                      {localPrediction.startGlucose} &rarr; {localPrediction.projectedPostGlucose} mg/dL
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 mt-2 text-xs font-medium text-slate-600">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  <span>
-                    Projected Nadir: ~<strong className="text-slate-900">{localPrediction.projectedPostGlucose} mg/dL</strong>
+
+                {/* Calorie Burn Mini Ring */}
+                <div
+                  data-testid="workout-calorie-ring"
+                  className="rounded-xl border border-slate-200 bg-gradient-to-b from-white to-slate-50/70 p-3.5 flex flex-col items-center justify-between text-center"
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-orange-500" aria-hidden="true" />
+                    Energy Burn
                   </span>
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <Flame className="w-3.5 h-3.5 text-orange-500" />
-                  <span>Energy expenditure: ~<strong className="text-slate-800">{localPrediction.caloriesBurned} kcal</strong></span>
+
+                  <div className="relative w-24 h-24 my-1">
+                    <svg
+                      viewBox="0 0 80 80"
+                      className="w-full h-full -rotate-90"
+                      role="img"
+                      aria-label={`Calorie burn ring showing ${localPrediction.caloriesBurned} kcal`}
+                    >
+                      <circle cx="40" cy="40" r={calR} fill="none" stroke="#f1f5f9" strokeWidth="8" />
+                      <circle
+                        cx="40"
+                        cy="40"
+                        r={calR}
+                        fill="none"
+                        stroke="#f97316"
+                        strokeWidth="8"
+                        strokeLinecap="round"
+                        strokeDasharray={`${calDash} ${calC}`}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-base font-black font-mono text-slate-900 leading-none">
+                        {localPrediction.caloriesBurned}
+                      </span>
+                      <span className="text-[9px] font-semibold text-slate-500 mt-0.5">kcal</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                      MET {localPrediction.met}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-orange-50 text-orange-800 border border-orange-200 font-semibold">
+                      {durationMinutes} mins
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Preemptive Snack Warning Badge if Nadir drops too low */}
               {localPrediction.needsPreemptiveSnack && (
-                <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-start gap-2 text-xs text-amber-900">
-                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="font-semibold block">Preemptive Carbohydrate Snack Required:</strong>
-                    Projected blood glucose drops below 75 mg/dL during this session. Consume a 15–20g snack (apple with peanut butter or whole grain toast) 15 minutes prior to starting.
-                  </div>
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2 text-xs text-amber-950 font-medium">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                  <span>
+                    Projected nadir drops below 75 mg/dL &mdash; take a 15–20g carb snack 15 min prior.
+                  </span>
                 </div>
               )}
 
-              {/* 2-Hour Recovery Trajectory SVG */}
+              {/* 2-Hour Drawdown & Recovery Curve */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
                 <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
-                  <span className="font-semibold text-slate-800">2-Hour Drawdown & Recovery Curve</span>
-                  <span className="text-[10px] text-slate-400">Sinusoidal drawdown + post-workout rebound</span>
+                  <span className="font-bold text-slate-800">2-Hour Drawdown &amp; Recovery Curve</span>
+                  <span className="text-[10px] font-mono text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                    70 mg/dL Floor
+                  </span>
                 </div>
 
                 <div className="w-full h-24 relative flex items-end">
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 120 60" preserveAspectRatio="none">
-                    {/* Baseline reference line */}
-                    <line x1="0" y1="15" x2="120" y2="15" stroke="#cbd5e1" strokeDasharray="3 3" strokeWidth="1" />
-
-                    {/* Gradient under curve */}
+                  <svg
+                    className="w-full h-full overflow-visible"
+                    viewBox="0 0 120 60"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label="2-hour workout glucose drawdown and recovery curve"
+                  >
                     <defs>
                       <linearGradient id="workoutGradient" x1="0%" y1="0%" x2="0%" y2="100%">
                         <stop offset="0%" stopColor="#6366f1" stopOpacity="0.0" />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity="0.25" />
+                        <stop offset="100%" stopColor="#6366f1" stopOpacity="0.26" />
                       </linearGradient>
                     </defs>
+                    {/* Baseline line + danger floor band */}
+                    <line x1="0" y1="15" x2="120" y2="15" stroke="#cbd5e1" strokeDasharray="3 3" strokeWidth="1" />
+                    <rect x="0" y="48" width="120" height="12" fill="#f43f5e" fillOpacity="0.08" />
 
                     {localPrediction.trajectory.length > 0 && (
                       <>
@@ -953,7 +1082,6 @@ export default function WorkoutPlannerPage() {
                           d={`M 0 15 ${localPrediction.trajectory
                             .map((p) => {
                               const x = (p.minute / 120) * 120;
-                              // Delta is negative or 0; scale -120 mg/dL mapped to 40px down
                               const y = 15 - (p.delta / -120) * -38;
                               return `L ${x.toFixed(1)} ${y.toFixed(1)}`;
                             })
@@ -981,95 +1109,104 @@ export default function WorkoutPlannerPage() {
                 <div className="flex justify-between text-[10px] text-slate-400 mt-2 font-mono">
                   <span>0m (Start)</span>
                   <span>{durationMinutes}m (End)</span>
-                  <span>60m (Nadir)</span>
+                  <span className="font-bold text-slate-600">{localPrediction.timeToNadirMinutes}m (Nadir)</span>
                   <span>120m (Recovery)</span>
                 </div>
-              </div>
-
-              {/* Pre-Workout Hydration & Safety Advice */}
-              <div className="mt-5 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-1">
-                <strong className="font-semibold text-slate-800 block">
-                  Hydration & Safety Guidance:
-                </strong>
-                <p>
-                  Drink 250ml water every 20 minutes. Keep fast-acting carbohydrates (Rule of 15) immediately accessible.
-                </p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Section 3: ADA Physical Activity Standards & Emergency Guidance */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-emerald-600" />
-                Clinical Exercise Protocols & Rule of 15
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Evidence-based physical activity standards of care for diabetes management.
-              </p>
-            </div>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+        {/* Section 3: Connected 4-Step Rule of 15 Flow Tiles & ADA Guidelines */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h2 className="text-sm font-bold text-rose-950 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600" aria-hidden="true" />
+              Hypoglycemia Emergency Protocol: The Rule of 15
+            </h2>
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
               ADA Standards
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-              <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5 mb-2.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Target Exercise Glucose Guidelines
-              </h4>
-              <ul className="space-y-2 text-xs text-slate-600">
-                {guidelines.map((g, idx) => (
-                  <li key={idx} className="flex items-start gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
-                    <span>{g}</span>
+          {/* Connected 4-Step Visual Flow */}
+          <div className="relative">
+            <div aria-hidden="true" className="hidden lg:block absolute top-7 left-12 right-12 h-0.5 bg-rose-200" />
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 relative">
+              {[
+                {
+                  step: '01',
+                  title: 'Stop Immediately',
+                  detail: 'Halt activity if glucose <90 mg/dL or feeling shaky.',
+                  Icon: Lock
+                },
+                {
+                  step: '02',
+                  title: '15g Fast Carbs',
+                  detail: 'Consume 15g of fast-acting simple carbohydrates (juice or glucose tabs).',
+                  Icon: Zap
+                },
+                {
+                  step: '03',
+                  title: 'Wait 15 Minutes',
+                  detail: 'Rest seated while simple sugars absorb.',
+                  Icon: Clock
+                },
+                {
+                  step: '04',
+                  title: 'Recheck Glucose',
+                  detail: 'Repeat 15g carbs if still under 100 mg/dL.',
+                  Icon: Gauge
+                }
+              ].map((item) => {
+                const StepIcon = item.Icon;
+                return (
+                  <li
+                    key={item.step}
+                    className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50/50 to-white p-3.5 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="w-7 h-7 rounded-lg bg-rose-600 text-white text-xs font-black font-mono flex items-center justify-center ring-4 ring-white">
+                        {item.step}
+                      </span>
+                      <StepIcon className="w-4 h-4 text-rose-600" aria-hidden="true" />
+                    </div>
+                    <span className="text-xs font-bold text-rose-950">{item.title}</span>
+                    <span className="text-[11px] text-rose-900 leading-snug">{item.detail}</span>
                   </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40">
-              <h4 className="text-xs font-bold text-rose-950 flex items-center gap-1.5 mb-2.5">
-                <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                Hypoglycemia Emergency Protocol: The Rule of 15
-              </h4>
-              <ol className="space-y-2 text-xs text-rose-900 list-decimal list-inside">
-                <li>Stop exertion immediately if blood sugar is &lt;90 mg/dL or you feel trembling, weak, or sweaty.</li>
-                <li>Consume <strong>15g of fast-acting simple carbohydrates</strong> (4 oz fruit juice, 3-4 glucose tablets, or 5 hard candies).</li>
-                <li>Wait <strong>15 minutes</strong> in a rested seated position.</li>
-                <li>Recheck blood glucose. If still under 100 mg/dL, repeat with another 15g carbs until stable.</li>
-              </ol>
-            </div>
+                );
+              })}
+            </ol>
           </div>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs text-slate-700 pt-1">
+            {guidelines.map((g, idx) => (
+              <li key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">{g}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Section 4: Logged Workout History */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-indigo-600" />
-                Logged Workout History & Telemetry Log
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Chronological ledger of recorded exercise bouts and calculated metabolic glucose drawdowns.
-              </p>
-            </div>
-            <span className="text-[11px] font-semibold text-slate-500">
+        <section className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+              Logged Workout History &amp; Telemetry Log
+            </h2>
+            <span className="text-[11px] font-mono font-semibold text-slate-500">
               {loggedActivities.length} recorded sessions
             </span>
           </div>
 
           {loggedActivities.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-xl">
-              <Dumbbell className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+            <div className="text-center py-8 border-2 border-dashed border-slate-200 rounded-xl">
+              <Dumbbell className="w-7 h-7 text-slate-300 mx-auto mb-2" aria-hidden="true" />
               <p className="text-xs font-semibold text-slate-700">No Workouts Logged Yet</p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Choose a workout preset above or configure a custom routine to log your first physical activity session.
+                Pick a preset above or configure a custom session.
               </p>
             </div>
           ) : (
@@ -1077,15 +1214,15 @@ export default function WorkoutPlannerPage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
-                    <th className="py-3 px-3">Session Title</th>
-                    <th className="py-3 px-3">Intensity</th>
-                    <th className="py-3 px-3">Duration</th>
-                    <th className="py-3 px-3">Calories</th>
-                    <th className="py-3 px-3">Pre-Glucose</th>
-                    <th className="py-3 px-3">Estimated Drawdown</th>
-                    <th className="py-3 px-3">Post-Nadir</th>
-                    <th className="py-3 px-3">Safety Status</th>
-                    <th className="py-3 px-3">Timestamp</th>
+                    <th scope="col" className="py-2.5 px-3">Session Title</th>
+                    <th scope="col" className="py-2.5 px-3">Intensity</th>
+                    <th scope="col" className="py-2.5 px-3">Duration</th>
+                    <th scope="col" className="py-2.5 px-3">Calories</th>
+                    <th scope="col" className="py-2.5 px-3">Pre-Glucose</th>
+                    <th scope="col" className="py-2.5 px-3">Estimated Drawdown</th>
+                    <th scope="col" className="py-2.5 px-3">Post-Nadir</th>
+                    <th scope="col" className="py-2.5 px-3">Safety Status</th>
+                    <th scope="col" className="py-2.5 px-3">Timestamp</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1098,28 +1235,14 @@ export default function WorkoutPlannerPage() {
 
                     return (
                       <tr key={act._id || index} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3.5 px-3 font-semibold text-slate-900">
-                          {act.name}
-                        </td>
-                        <td className="py-3.5 px-3 uppercase text-[10px] font-bold text-slate-500">
-                          {act.intensity}
-                        </td>
-                        <td className="py-3.5 px-3 font-mono text-slate-700">
-                          {act.durationMinutes} mins
-                        </td>
-                        <td className="py-3.5 px-3 font-mono text-slate-700">
-                          {act.caloriesBurned || 0} kcal
-                        </td>
-                        <td className="py-3.5 px-3 font-mono text-slate-900 font-semibold">
-                          {act.startGlucose} mg/dL
-                        </td>
-                        <td className="py-3.5 px-3 font-bold font-mono text-indigo-700">
-                          {act.estimatedDrawdownMgDl || 0} mg/dL
-                        </td>
-                        <td className="py-3.5 px-3 font-mono text-slate-800">
-                          ~{act.projectedPostGlucose || act.startGlucose} mg/dL
-                        </td>
-                        <td className="py-3.5 px-3">
+                        <td className="py-3 px-3 font-semibold text-slate-900">{act.name}</td>
+                        <td className="py-3 px-3 uppercase text-[10px] font-bold text-slate-500">{act.intensity}</td>
+                        <td className="py-3 px-3 font-mono text-slate-700">{act.durationMinutes} mins</td>
+                        <td className="py-3 px-3 font-mono text-slate-700">{act.caloriesBurned || 0} kcal</td>
+                        <td className="py-3 px-3 font-mono text-slate-900 font-semibold">{act.startGlucose} mg/dL</td>
+                        <td className="py-3 px-3 font-bold font-mono text-indigo-700">{act.estimatedDrawdownMgDl || 0} mg/dL</td>
+                        <td className="py-3 px-3 font-mono text-slate-800">~{act.projectedPostGlucose || act.startGlucose} mg/dL</td>
+                        <td className="py-3 px-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               isHypo
@@ -1133,13 +1256,12 @@ export default function WorkoutPlannerPage() {
                               className={`w-1.5 h-1.5 rounded-full ${
                                 isHypo ? 'bg-rose-500' : isHyper ? 'bg-amber-500' : 'bg-emerald-500'
                               }`}
+                              aria-hidden="true"
                             />
                             {isHypo ? 'Hypo Lock' : isHyper ? 'Caution' : 'Safe'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-slate-500 text-[11px] whitespace-nowrap">
-                          {formattedTime}
-                        </td>
+                        <td className="py-3 px-3 text-slate-500 text-[11px] whitespace-nowrap">{formattedTime}</td>
                       </tr>
                     );
                   })}
@@ -1148,6 +1270,25 @@ export default function WorkoutPlannerPage() {
             </div>
           )}
         </section>
+
+        {/* Bottom Collapsible Simulation Boundary Notice (ADR-007 / ADR-010) */}
+        <details className="group bg-amber-50/80 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-900 shadow-2xs">
+          <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none">
+            <span className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+              <strong className="font-bold text-amber-950">
+                Non-Clinical Exercise Simulation Boundary (ADR-007 / ADR-010)
+              </strong>
+              <span>
+                &mdash; Software-based educational simulation prototype; MET modeling only, not prescriptive medical clearance.
+              </span>
+            </span>
+            <ChevronDown className="w-4 h-4 text-amber-700 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <p className="mt-2 pt-2 border-t border-amber-200/80 leading-relaxed text-[11px] text-amber-900">
+            This activity planner models metabolic glucose drawdown using ADA-referenced MET equations (`source: &quot;simulation&quot;`). It does <strong>NOT</strong> provide cardiac stress testing or insulin basal adjustments. Always carry emergency fast-acting glucose and consult your physician before changing exercise regimens.
+          </p>
+        </details>
       </div>
     </div>
   );

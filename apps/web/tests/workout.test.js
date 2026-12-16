@@ -142,11 +142,15 @@ describe('AI Workout Planner Page (Module M6 / TASK-M6-FULL)', () => {
     expect(disclaimer.parentElement.textContent).toMatch(/educational simulation prototype/i);
   });
 
-  it('renders Clinical Safety Interlock Hero Banner in Safe state initially', async () => {
+  it('renders Clinical Safety Interlock Hero Banner and visual-first studio aids in Safe state initially', async () => {
     await renderWorkoutPage();
 
     expect(screen.getByText(/Safe to Exercise/i)).toBeInTheDocument();
     expect(screen.getByText(/Interlock Disengaged/i)).toBeInTheDocument();
+    expect(screen.getByTestId('workout-threshold-bar')).toBeInTheDocument();
+    expect(screen.getAllByTestId('effort-signal-meter').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('workout-drawdown-gauge').querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId('workout-calorie-ring').querySelector('svg')).toBeInTheDocument();
   });
 
   it('activates Hypoglycemia Lockout when blood glucose drops below 90 mg/dL', async () => {

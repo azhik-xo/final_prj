@@ -4,7 +4,8 @@ import React from 'react';
 import { User, Battery, Radio, Activity } from 'lucide-react';
 
 export default function MetricCards({ reading, isConnected, persona }) {
-  const batteryLevel = reading?.batteryLevel ?? 100;
+  const batteryLevel = Math.min(100, Math.max(0, Number(reading?.batteryLevel ?? 100)));
+  const litCells = Math.max(1, Math.ceil(batteryLevel / 20));
   const activeEvent = reading?.activeEvent || null;
   const trendText = reading?.trend ? reading.trend.replace('_', ' ') : 'Stable';
   const lastSync = reading?.timestamp
@@ -15,6 +16,13 @@ export default function MetricCards({ reading, isConnected, persona }) {
       })
     : 'Standby';
 
+  const cellActiveColor =
+    batteryLevel > 40
+      ? 'bg-emerald-500'
+      : batteryLevel > 20
+      ? 'bg-amber-500'
+      : 'bg-rose-500';
+
   return (
     <section
       aria-label="Secondary telemetry strip"
@@ -22,73 +30,118 @@ export default function MetricCards({ reading, isConnected, persona }) {
       className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5"
     >
       {/* 1. Patient Persona */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Patient Profile
-          </span>
-          <span className="text-xs font-bold text-slate-900 truncate block mt-0.5">
-            {persona?.name || 'Active Patient'}
-          </span>
+      <div className="bg-gradient-to-br from-white to-sky-50/40 rounded-xl border border-slate-200 border-t-2 border-t-sky-500 px-4 py-3 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-200/80 flex items-center justify-center shrink-0">
+            <User className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Patient Profile
+            </span>
+            <span className="text-xs font-bold text-slate-900 truncate block mt-0.5">
+              {persona?.name || 'Active Patient'}
+            </span>
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono font-bold shrink-0">
-          <User className="w-3 h-3" aria-hidden="true" />
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-mono font-bold shrink-0">
           {persona?.id || 'VP-03'}
         </span>
       </div>
 
-      {/* 2. Sensor Device & Battery Meter */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-col justify-between gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
-            {reading?.deviceId || persona?.deviceId || 'CGM-SENSOR-001'}
-          </span>
-          <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-slate-700 shrink-0">
-            <Battery className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-            {batteryLevel}%
-          </span>
+      {/* 2. Sensor Device & 5-Cell Segmented Battery Meter */}
+      <div className="bg-gradient-to-br from-white to-emerald-50/40 rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 px-4 py-3 shadow-xs hover:shadow-md transition-all flex items-center gap-2.5">
+        <div
+          className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center shrink-0 ${
+            batteryLevel > 25
+              ? 'bg-emerald-50 text-emerald-600 ring-emerald-200/80'
+              : 'bg-rose-50 text-rose-600 ring-rose-200/80'
+          }`}
+        >
+          <Battery className="w-4 h-4" aria-hidden="true" />
         </div>
-        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">
+              {reading?.deviceId || persona?.deviceId || 'CGM-SENSOR-001'}
+            </span>
+            <span className="text-xs font-mono font-bold text-slate-800 shrink-0">
+              {batteryLevel}%
+            </span>
+          </div>
           <div
-            className={`h-full rounded-full transition-all ${
-              batteryLevel > 25 ? 'bg-emerald-500' : 'bg-rose-500'
-            }`}
-            style={{ width: `${Math.min(100, Math.max(0, batteryLevel))}%` }}
-          />
+            data-testid="battery-cell-meter"
+            role="img"
+            aria-label={`Sensor battery level ${batteryLevel}%`}
+            className="grid grid-cols-5 gap-1"
+          >
+            {[1, 2, 3, 4, 5].map((cell) => (
+              <span
+                key={cell}
+                className={`h-2 rounded-sm transition-colors ${
+                  cell <= litCells ? cellActiveColor : 'bg-slate-200/80'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* 3. Live Sync Time */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex items-center justify-between gap-2">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Sensor Link
-          </span>
-          <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-              }`}
-              aria-hidden="true"
-            />
-            <span>{isConnected ? 'Transmitting' : 'Standby'}</span>
-          </span>
+      {/* 3. Live Sync Time & 3-Bar Signal Strength */}
+      <div className="bg-gradient-to-br from-white to-cyan-50/40 rounded-xl border border-slate-200 border-t-2 border-t-cyan-500 px-4 py-3 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-600 ring-1 ring-cyan-200/80 flex items-center justify-center shrink-0">
+            <Radio className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Sensor Link
+            </span>
+            <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
+              <span
+                data-testid="signal-strength-bars"
+                aria-hidden="true"
+                className="inline-flex items-end gap-0.5 h-3.5"
+              >
+                <span
+                  className={`w-1 h-1.5 rounded-xs ${
+                    isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
+                  }`}
+                />
+                <span
+                  className={`w-1 h-2.5 rounded-xs ${
+                    isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
+                  }`}
+                />
+                <span
+                  className={`w-1 h-3.5 rounded-xs ${
+                    isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
+                  }`}
+                />
+              </span>
+              <span className="truncate">{isConnected ? 'Transmitting' : 'Standby'}</span>
+            </span>
+          </div>
         </div>
-        <span className="text-[11px] font-mono text-slate-500 flex items-center gap-1 shrink-0">
-          <Radio className="w-3 h-3 text-slate-400" aria-hidden="true" />
+        <span className="text-[11px] font-mono text-slate-500 shrink-0">
           {lastSync}
         </span>
       </div>
 
       {/* 4. Trend Momentum & Event */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Trend Momentum
-          </span>
-          <span className="text-xs font-bold capitalize text-slate-900 truncate block mt-0.5">
-            {trendText}
-          </span>
+      <div className="bg-gradient-to-br from-white to-indigo-50/40 rounded-xl border border-slate-200 border-t-2 border-t-indigo-500 px-4 py-3 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80 flex items-center justify-center shrink-0">
+            <Activity className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Trend Momentum
+            </span>
+            <span className="text-xs font-bold capitalize text-slate-900 truncate block mt-0.5">
+              {trendText}
+            </span>
+          </div>
         </div>
         <span
           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${
@@ -97,7 +150,6 @@ export default function MetricCards({ reading, isConnected, persona }) {
               : 'bg-emerald-50 text-emerald-700 border-emerald-200'
           }`}
         >
-          <Activity className="w-3 h-3" aria-hidden="true" />
           <span>{activeEvent ? activeEvent.replace('_', ' ') : '70–180'}</span>
         </span>
       </div>

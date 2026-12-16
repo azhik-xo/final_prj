@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Activity } from 'lucide-react';
+import { Activity, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
 const MIN_GLUCOSE = 40;
 const MAX_GLUCOSE = 400;
@@ -102,17 +102,28 @@ export default function GlucoseArcGauge({ reading }) {
     { from: 250, to: 400, color: '#e11d48' }
   ];
 
+  const isRising = rateOfChange > 0.4;
+  const isFalling = rateOfChange < -0.4;
+  const TrendIcon = isRising ? TrendingUp : isFalling ? TrendingDown : Minus;
+  const velocityPillClass = isRising
+    ? 'bg-amber-50 text-amber-800 border-amber-200'
+    : isFalling
+    ? 'bg-sky-50 text-sky-800 border-sky-200'
+    : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+
   return (
     <section
       data-testid="glucose-arc-gauge"
-      className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between"
+      className="bg-gradient-to-b from-white to-slate-50/50 rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-          <Activity className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+          <span className="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600">
+            <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
           <span>Interstitial Glucose</span>
         </span>
-        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${zone.badgeClass}`}>
+        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${zone.badgeClass}`}>
           {zone.label}
         </span>
       </div>
@@ -129,6 +140,24 @@ export default function GlucoseArcGauge({ reading }) {
               : 'Interstitial glucose radial gauge on standby'
           }
         >
+          <defs>
+            <linearGradient id="gaugeGlowGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.16" />
+              <stop offset="35%" stopColor="#10b981" stopOpacity="0.24" />
+              <stop offset="70%" stopColor="#f59e0b" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#e11d48" stopOpacity="0.16" />
+            </linearGradient>
+          </defs>
+
+          {/* Subtle Inner Concentric Glow Sheen */}
+          <path
+            d={describeArc(cx, cy, radius - 14, 40, 400)}
+            fill="none"
+            stroke="url(#gaugeGlowGradient)"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+
           {/* Background Track */}
           <path
             d={describeArc(cx, cy, radius, 40, 400)}
@@ -147,9 +176,26 @@ export default function GlucoseArcGauge({ reading }) {
               stroke={seg.color}
               strokeWidth="12"
               strokeLinecap="butt"
-              opacity={hasReading ? 0.9 : 0.4}
+              opacity={hasReading ? 0.92 : 0.45}
             />
           ))}
+
+          {/* Crisp Threshold Ticks at 70 and 180 */}
+          {[70, 180].map((tickVal) => {
+            const inner = polarToCartesian(cx, cy, radius - 9, valueToAngle(tickVal));
+            const outer = polarToCartesian(cx, cy, radius + 9, valueToAngle(tickVal));
+            return (
+              <line
+                key={tickVal}
+                x1={inner.x}
+                y1={inner.y}
+                x2={outer.x}
+                y2={outer.y}
+                stroke="#ffffff"
+                strokeWidth="2.5"
+              />
+            );
+          })}
 
           {/* Scale Labels */}
           {[40, 70, 180, 400].map((val) => {
@@ -184,7 +230,7 @@ export default function GlucoseArcGauge({ reading }) {
               <circle
                 cx={indicatorDot.x}
                 cy={indicatorDot.y}
-                r="9"
+                r="10"
                 fill={zone.accentHex}
                 opacity="0.22"
               />
@@ -211,11 +257,12 @@ export default function GlucoseArcGauge({ reading }) {
             <span className="text-xs font-semibold text-slate-400">mg/dL</span>
           </div>
 
-          <div className="mt-1.5 flex items-center gap-2 text-xs">
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs">
             <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono font-bold text-slate-800">
               {trendArrow}
             </span>
-            <span className="font-mono text-slate-600 font-medium">
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-mono font-semibold text-[11px] ${velocityPillClass}`}>
+              <TrendIcon className="w-3 h-3" aria-hidden="true" />
               {rateOfChange > 0 ? `+${rateOfChange.toFixed(1)}` : rateOfChange.toFixed(1)} mg/dL/min
             </span>
           </div>

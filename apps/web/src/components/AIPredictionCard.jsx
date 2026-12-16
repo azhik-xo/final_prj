@@ -6,7 +6,10 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
-  ChevronDown
+  ChevronDown,
+  TrendingUp,
+  TrendingDown,
+  Minus
 } from 'lucide-react';
 
 function ciBarMetrics(lower, upper, projected) {
@@ -65,7 +68,7 @@ export default function AIPredictionCard({ prediction }) {
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-indigo-50 ring-1 ring-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0">
             <BrainCircuit className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -81,10 +84,10 @@ export default function AIPredictionCard({ prediction }) {
             <span className="text-slate-300">|</span>
             <span>RMSE: {modelMetrics.rmse ?? '6.3'}</span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold border border-indigo-200">
+          <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold border border-indigo-200">
             Zero-Leakage
           </span>
-          <span className="text-[10px] font-mono text-slate-400">
+          <span className="text-[10px] font-mono text-slate-500">
             {anomaly.is_anomaly ? 'Anomaly Flagged' : 'Normal Inlier'}
           </span>
         </div>
@@ -136,17 +139,19 @@ export default function AIPredictionCard({ prediction }) {
       <div className="relative pt-2">
         <div
           aria-hidden="true"
-          className="hidden lg:block absolute top-6 left-12 right-12 h-0.5 bg-slate-200"
+          className="hidden lg:block absolute top-6 left-12 right-12 h-0.5 bg-gradient-to-r from-sky-200 via-indigo-200 to-emerald-200"
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 relative">
           {/* Baseline Node: Now */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-col justify-between">
+          <div className="rounded-xl border border-slate-200 border-t-2 border-t-sky-500 bg-gradient-to-br from-slate-50 to-sky-50/40 p-3.5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
             <div className="flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-sky-600 ring-4 ring-white" aria-hidden="true" />
                 Now (Baseline)
               </span>
-              <span className="text-[10px] font-mono text-slate-400">T+0m</span>
+              <span className="text-[10px] font-mono font-semibold text-sky-700 bg-sky-100/80 px-1.5 py-0.5 rounded">
+                T+0m
+              </span>
             </div>
             <div className="mt-2 flex items-baseline gap-1.5">
               <span className="text-2xl font-black font-mono text-slate-900">
@@ -174,58 +179,68 @@ export default function AIPredictionCard({ prediction }) {
               ? 'bg-amber-500'
               : 'bg-emerald-500';
             const cardColor = isPointHypo
-              ? 'bg-rose-50/40 border-rose-200'
+              ? 'bg-gradient-to-br from-white to-rose-50/60 border-rose-200 border-t-rose-500'
               : isPointHyper
-              ? 'bg-amber-50/40 border-amber-200'
-              : 'bg-white border-slate-200';
+              ? 'bg-gradient-to-br from-white to-amber-50/60 border-amber-200 border-t-amber-500'
+              : 'bg-gradient-to-br from-white to-emerald-50/35 border-slate-200 border-t-indigo-500';
+
+            const DeltaIcon =
+              delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
+            const deltaBadgeClass =
+              delta > 0
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : delta < 0
+                ? 'bg-sky-50 text-sky-800 border-sky-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
             const bar = ciBarMetrics(lower, upper, projected);
 
             return (
               <div
                 key={p.minutesAhead}
-                className={`rounded-xl border p-3.5 flex flex-col justify-between shadow-2xs ${cardColor}`}
+                className={`rounded-xl border border-t-2 p-3.5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all ${cardColor}`}
               >
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-1">
                   <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
                     <span className={`w-2.5 h-2.5 rounded-full ring-4 ring-white ${dotClass}`} aria-hidden="true" />
                     +{p.minutesAhead} Minutes
                   </span>
                   <span
-                    className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                      delta > 0
-                        ? 'bg-amber-50 text-amber-700'
-                        : delta < 0
-                        ? 'bg-sky-50 text-sky-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
+                    className={`inline-flex items-center gap-1 text-[11px] font-mono font-bold px-1.5 py-0.5 rounded border ${deltaBadgeClass}`}
                   >
+                    <DeltaIcon className="w-3 h-3" aria-hidden="true" />
                     {delta > 0 ? `+${delta}` : delta}
                   </span>
                 </div>
 
-                <div className="mt-2 flex items-baseline gap-1.5">
-                  <span className="text-2xl font-black font-mono tracking-tight text-slate-900">
-                    {projected}
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-black font-mono tracking-tight text-slate-900">
+                      {projected}
+                    </span>
+                    <span className="text-xs text-slate-500">mg/dL</span>
+                  </div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    {isPointHypo ? 'Low' : isPointHyper ? 'High' : 'Target'}
                   </span>
-                  <span className="text-xs text-slate-500">mg/dL</span>
                 </div>
 
                 {/* Visual Confidence Interval Range Bar */}
                 <div className="mt-2.5 pt-2 border-t border-slate-100 space-y-1">
-                  <div className="relative h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="relative h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                     <div
-                      className="absolute top-0 bottom-0 rounded-full bg-indigo-200"
+                      className="absolute top-0 bottom-0 rounded-full bg-indigo-200/90"
                       style={{ left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }}
                     />
                     <div
-                      className="absolute top-0 bottom-0 w-1 rounded-full bg-indigo-600"
+                      className="absolute top-0 bottom-0 w-1.5 rounded-full bg-indigo-600 ring-2 ring-white"
                       style={{ left: `${bar.markerPct}%` }}
                     />
                   </div>
                   <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
                     <span>95% CI</span>
                     <span>
-                      [{lower} – {upper}]
+                      {lower} &bull; {projected} &bull; {upper}
                     </span>
                   </div>
                 </div>

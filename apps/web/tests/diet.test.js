@@ -179,10 +179,12 @@ describe('AI Diet Planner Page (Module M5 / TASK-M5-FULL)', () => {
   it('calculates real-time predicted glycemic excursion and peak time', async () => {
     await renderDietPage();
 
-    // Check estimated delta readout exists
+    // Check estimated delta readout and visual-first SVG studio gauges exist
     expect(screen.getByText(/Estimated Peak Delta/i)).toBeInTheDocument();
     expect(screen.getByText(/2-Hour Excursion Projection/i)).toBeInTheDocument();
     expect(screen.getByText(/Macro Composition/i)).toBeInTheDocument();
+    expect(screen.getByTestId('diet-spike-gauge').querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId('diet-macro-donut').querySelector('svg')).toBeInTheDocument();
   });
 
   it('submits meal form, logs meal via API, and updates meal history', async () => {

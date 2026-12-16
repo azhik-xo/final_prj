@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Zap } from 'lucide-react';
+import { Zap, PieChart } from 'lucide-react';
 
-function buildSparklinePoints(readings, width = 120, height = 28) {
+function buildSparklineGeometry(readings, width = 120, height = 28) {
   const recent = readings.slice(-12).filter((r) => typeof r?.glucose === 'number');
   if (recent.length < 2) return null;
 
@@ -12,13 +12,17 @@ function buildSparklinePoints(readings, width = 120, height = 28) {
   const maxVal = Math.max(...vals, 185);
   const span = Math.max(20, maxVal - minVal);
 
-  return recent
-    .map((r, idx) => {
-      const x = (idx / (recent.length - 1)) * width;
-      const y = height - ((r.glucose - minVal) / span) * (height - 4) - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+  const coords = recent.map((r, idx) => {
+    const x = (idx / (recent.length - 1)) * width;
+    const y = height - ((r.glucose - minVal) / span) * (height - 4) - 2;
+    return { x, y };
+  });
+
+  const linePoints = coords.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+  const areaPoints = `0,${height} ${linePoints} ${width},${height}`;
+  const last = coords[coords.length - 1];
+
+  return { linePoints, areaPoints, last };
 }
 
 export default function TirDonutCard({ readings = [], reading = null }) {
@@ -43,18 +47,21 @@ export default function TirDonutCard({ readings = [], reading = null }) {
   const highLen = (highPct / 100) * circumference;
 
   const activeEvent = reading?.activeEvent || null;
-  const sparkPoints = buildSparklinePoints(valid);
+  const spark = buildSparklineGeometry(valid);
 
   return (
     <section
       data-testid="tir-donut-card"
-      className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+      className="bg-gradient-to-b from-white to-slate-50/50 rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Time-in-Range Mix
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+          <span className="w-6 h-6 rounded-lg bg-sky-50 border border-sky-200/80 flex items-center justify-center text-sky-600">
+            <PieChart className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+          <span>Time-in-Range Mix</span>
         </span>
-        <span className="text-[10px] font-mono text-slate-400">
+        <span className="text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
           {total > 0 ? `${total} pts` : 'Standby'}
         </span>
       </div>
@@ -64,7 +71,7 @@ export default function TirDonutCard({ readings = [], reading = null }) {
         <div className="relative w-24 h-24 shrink-0">
           <svg
             viewBox="0 0 100 100"
-            className="w-full h-full -rotate-90"
+            className="w-full h-full -rotate-90 drop-shadow-xs"
             role="img"
             aria-label={`Time in range donut chart: ${targetPct}% in target, ${lowPct}% below 70, ${highPct}% above 180`}
           >
@@ -78,7 +85,6 @@ export default function TirDonutCard({ readings = [], reading = null }) {
             />
             {total > 0 && (
               <>
-                {/* Target Segment (Emerald) */}
                 {targetLen > 0 && (
                   <circle
                     cx="50"
@@ -91,7 +97,6 @@ export default function TirDonutCard({ readings = [], reading = null }) {
                     strokeDashoffset={0}
                   />
                 )}
-                {/* Low Segment (Rose) */}
                 {lowLen > 0 && (
                   <circle
                     cx="50"
@@ -104,7 +109,6 @@ export default function TirDonutCard({ readings = [], reading = null }) {
                     strokeDashoffset={-targetLen}
                   />
                 )}
-                {/* High Segment (Amber) */}
                 {highLen > 0 && (
                   <circle
                     cx="50"
@@ -130,33 +134,39 @@ export default function TirDonutCard({ readings = [], reading = null }) {
           </div>
         </div>
 
-        {/* 3-Row Legend */}
+        {/* 3-Row Legend with Tonal % Pills */}
         <div className="flex-1 space-y-1.5 text-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-slate-700 font-medium">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
               In Target (70–180)
             </span>
-            <span className="font-mono font-bold text-slate-900">{targetPct}%</span>
+            <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+              {targetPct}%
+            </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-slate-700 font-medium">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" aria-hidden="true" />
               Below 70
             </span>
-            <span className="font-mono font-bold text-slate-900">{lowPct}%</span>
+            <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200/70">
+              {lowPct}%
+            </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-slate-700 font-medium">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500" aria-hidden="true" />
               Above 180
             </span>
-            <span className="font-mono font-bold text-slate-900">{highPct}%</span>
+            <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70">
+              {highPct}%
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Metabolic Status + Inline Sparkline */}
+      {/* Metabolic Status + Shaded Sparkline */}
       <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
@@ -175,21 +185,29 @@ export default function TirDonutCard({ readings = [], reading = null }) {
           </span>
         </div>
 
-        {sparkPoints && (
+        {spark && (
           <svg
             viewBox="0 0 120 28"
-            className="w-24 h-7 shrink-0"
+            className="w-24 h-7 shrink-0 overflow-visible"
             role="img"
             aria-label="Recent 12-point glucose trend sparkline"
           >
+            <defs>
+              <linearGradient id="tirSparkFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#0284c7" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#0284c7" stopOpacity="0.0" />
+              </linearGradient>
+            </defs>
+            <polygon fill="url(#tirSparkFill)" points={spark.areaPoints} />
             <polyline
               fill="none"
               stroke="#0284c7"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              points={sparkPoints}
+              points={spark.linePoints}
             />
+            <circle cx={spark.last.x} cy={spark.last.y} r="2.5" fill="#0284c7" />
           </svg>
         )}
       </div>

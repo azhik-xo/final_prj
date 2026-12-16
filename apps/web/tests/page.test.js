@@ -224,6 +224,8 @@ describe('PatientDashboard Component (Clinical View - Route Isolation)', () => {
     expect(screen.getByTestId('glucose-arc-gauge').querySelector('svg')).toBeInTheDocument();
     expect(screen.getByTestId('tir-donut-card').querySelector('svg')).toBeInTheDocument();
     expect(screen.getByText(/In Target \(70–180\)/i)).toBeInTheDocument();
+    expect(screen.getByTestId('battery-cell-meter').children.length).toBe(5);
+    expect(screen.getByTestId('signal-strength-bars').children.length).toBe(3);
   });
 });
 
