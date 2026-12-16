@@ -4,6 +4,7 @@ import PatientDashboard from '../src/app/page';
 import SimulatorPage from '../src/app/simulator/page';
 import AppShell from '../src/components/AppShell';
 import GlucoseArcGauge from '../src/components/GlucoseArcGauge';
+import GlucoseChart from '../src/components/GlucoseChart';
 import TirDonutCard from '../src/components/TirDonutCard';
 
 jest.mock('next/navigation', () => ({
@@ -271,6 +272,24 @@ describe('Visual-First AppShell & SVG Telemetry Widgets (TASK-UI-PHASE1)', () =>
     expect(screen.getAllByText('50%').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('25%').length).toBe(2);
     expect(screen.getByText(/MEAL SPIKE/i)).toBeInTheDocument();
+  });
+
+  it('renders GlucoseChart Recharts ResponsiveContainer with explicit 300px height and no flex-1 collapse (TASK-UI-CHART-FIX)', () => {
+    const sampleReadings = [
+      { glucose: 112, timestamp: '2026-12-16T05:00:00Z', source: 'simulation' },
+      { glucose: 124, timestamp: '2026-12-16T05:05:00Z', source: 'simulation' },
+      { glucose: 138, timestamp: '2026-12-16T05:10:00Z', source: 'simulation' }
+    ];
+
+    const { container } = render(<GlucoseChart readings={sampleReadings} />);
+
+    const responsiveContainer = container.querySelector('.recharts-responsive-container');
+    expect(responsiveContainer).toBeInTheDocument();
+    expect(responsiveContainer.style.height).toBe('300px');
+
+    const chartWrapper = responsiveContainer.parentElement;
+    expect(chartWrapper.className).toContain('shrink-0');
+    expect(chartWrapper.className).not.toContain('flex-1');
   });
 });
 

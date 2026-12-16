@@ -447,8 +447,8 @@ export default function SimulatorPage() {
       )}
 
       {/* Live Chart Stream */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-8">
-        <div className="flex items-center justify-between mb-4">
+      <section className="space-y-3 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
           <div>
             <h2 className="text-base font-bold text-slate-900">Real-Time Telemetry Stream</h2>
             <p className="text-xs text-slate-500">
@@ -456,9 +456,9 @@ export default function SimulatorPage() {
             </p>
           </div>
           {latestReading && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
               <span className="text-xs text-slate-500">Latest:</span>
-              <span className="text-lg font-black text-slate-900">
+              <span className="text-lg font-black font-mono text-slate-900">
                 {latestReading.glucose} <span className="text-xs font-normal text-slate-500">mg/dL</span>
               </span>
               <span className="text-sm font-bold text-emerald-600">
@@ -468,7 +468,7 @@ export default function SimulatorPage() {
           )}
         </div>
         <GlucoseChart readings={readings} />
-      </div>
+      </section>
     </div>
   );
 }

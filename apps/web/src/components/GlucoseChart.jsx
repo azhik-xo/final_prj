@@ -221,7 +221,7 @@ export default function GlucoseChart({
       </div>
 
       {/* Recharts Container */}
-      <div className="w-full h-72 sm:h-80 flex-1 min-h-[280px] pt-2">
+      <div className="w-full h-[300px] sm:h-[320px] shrink-0 pt-2">
         {chartData.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs">
             <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center mb-2 text-slate-500 font-mono text-base">
@@ -231,7 +231,7 @@ export default function GlucoseChart({
             <span className="text-[11px] text-slate-400 mt-1">Click &quot;Start Simulation&quot; to begin live stream.</span>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: -10, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
               <XAxis
