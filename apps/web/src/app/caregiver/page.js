@@ -222,7 +222,7 @@ function CaregiverPortalContent() {
         body: JSON.stringify({
           alertId,
           patientId,
-          caregiverName: caregiverName || 'Primary Family Caregiver',
+          caregiverName: caregiverName || 'Abdul Ashik (Primary Caregiver)',
           actionTaken: 'remote_caregiver_contact_verified'
         })
       });
@@ -396,7 +396,7 @@ function CaregiverPortalContent() {
                       </button>
 
                       <a
-                        href={`tel:${p.caregiver?.phone || '555-0100'}`}
+                        href={`tel:${(p.caregiver?.phone || '+919600593690').replace(/\s+/g, '')}`}
                         className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors"
                       >
                         <PhoneCall className="w-3.5 h-3.5 text-slate-600" />
@@ -683,7 +683,7 @@ function CaregiverPortalContent() {
                   </Link>
 
                   <a
-                    href={`tel:${patient.caregiver?.phone || '555-0100'}`}
+                    href={`tel:${(patient.caregiver?.phone || '+919600593690').replace(/\s+/g, '')}`}
                     aria-label={`Call caregiver ${patient.caregiver?.caregiverName || displayName}`}
                     className="inline-flex items-center justify-center gap-1 py-2 px-3 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors"
                     title={`Call ${patient.caregiver?.caregiverName}`}

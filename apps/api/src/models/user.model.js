@@ -71,7 +71,7 @@ const DEMO_ACCOUNT_SEEDS = [
   },
   {
     id: 'usr_sim_caregiver_01',
-    name: 'Jane Doe (Primary Caregiver)',
+    name: 'Abdul Ashik (Primary Caregiver)',
     email: 'caregiver@glucoguard.sim',
     passwordHash: hashPassword('Caregiver@123'),
     role: 'caregiver',
@@ -115,8 +115,10 @@ async function ensureDemoAccountsSeeded() {
     await User.updateOne(
       { email: seed.email },
       {
+        $set: {
+          name: seed.name
+        },
         $setOnInsert: {
-          name: seed.name,
           email: seed.email,
           passwordHash: seed.passwordHash,
           role: seed.role,

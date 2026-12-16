@@ -18,9 +18,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 1.2,
     riskTier: 'LOW',
     caregiver: {
-      caregiverName: 'Sarah Miller (Self / Health Monitor)',
-      relation: 'Self',
-      phone: '+1 (555) 012-4411',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     }
   },
@@ -37,9 +37,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 2.4,
     riskTier: 'MODERATE',
     caregiver: {
-      caregiverName: 'Marcus Vance',
-      relation: 'Spouse',
-      phone: '+1 (555) 018-7231',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     }
   },
@@ -56,9 +56,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 4.8,
     riskTier: 'HIGH',
     caregiver: {
-      caregiverName: 'Jane Doe',
-      relation: 'Spouse / Primary Caregiver',
-      phone: '+1 (555) 019-2834',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     }
   },
@@ -75,9 +75,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 2.1,
     riskTier: 'MODERATE',
     caregiver: {
-      caregiverName: 'Robert Chen',
-      relation: 'Son',
-      phone: '+1 (555) 014-9921',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Alan Morales, MD'
     }
   },
@@ -94,9 +94,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 1.8,
     riskTier: 'LOW',
     caregiver: {
-      caregiverName: 'Anita Patel',
-      relation: 'Daughter',
-      phone: '+1 (555) 016-3382',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Alan Morales, MD'
     }
   },
@@ -113,9 +113,9 @@ export const FALLBACK_PATIENTS = [
     volatility: 1.5,
     riskTier: 'LOW',
     caregiver: {
-      caregiverName: 'Coach Dave Miller',
-      relation: 'Athletic Trainer',
-      phone: '+1 (555) 011-8854',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     }
   }

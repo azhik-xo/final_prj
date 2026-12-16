@@ -46,10 +46,15 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
       const vp03 = res.body.data.find((p) => p.id === 'VP-03');
       assert.ok(vp03, 'VP-03 must be present in roster');
       assert.equal(vp03.riskTier, 'HIGH');
-      assert.equal(vp03.caregiver.caregiverName, 'Jane Doe');
+      assert.equal(vp03.caregiver.caregiverName, 'Abdul Ashik');
+      assert.equal(vp03.caregiver.phone, '+91 9600593690');
       assert.equal(typeof vp03.currentGlucose, 'number');
       assert.ok(vp03.currentGlucose >= 40 && vp03.currentGlucose <= 400);
       assert.ok(['in_range', 'low', 'very_low', 'high', 'very_high'].includes(vp03.statusCategory));
+      res.body.data.forEach((patient) => {
+        assert.equal(patient.caregiver.caregiverName, 'Abdul Ashik');
+        assert.equal(patient.caregiver.phone, '+91 9600593690');
+      });
     });
   });
 
@@ -197,14 +202,14 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
         .send({
           alertId: alert.alertId,
           patientId: 'VP-03',
-          caregiverName: 'Jane Doe (Spouse)',
+          caregiverName: 'Abdul Ashik (Primary Caregiver)',
           actionTaken: 'remote_call_and_juice_confirmed'
         });
 
       assert.equal(ackRes.status, 200);
       assert.equal(ackRes.body.success, true);
       assert.equal(ackRes.body.data.status, 'acknowledged');
-      assert.match(ackRes.body.data.acknowledgedBy, /caregiver: Jane Doe/i);
+      assert.match(ackRes.body.data.acknowledgedBy, /caregiver: Abdul Ashik/i);
       assert.equal(ackRes.body.data.actionTaken, 'remote_call_and_juice_confirmed');
     });
 

@@ -56,44 +56,44 @@ const SEED_NOTES = {
 // Caregiver metadata mapping for the 6 Virtual Personas
 const CAREGIVER_ROSTER = {
   'VP-01': {
-    caregiverName: 'Sarah Miller (Self / Health Monitor)',
-    relation: 'Self',
-    phone: '+1 (555) 012-4411',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'LOW',
     assignedDoctor: 'Dr. Evelyn Reed, MD'
   },
   'VP-02': {
-    caregiverName: 'Marcus Vance',
-    relation: 'Spouse',
-    phone: '+1 (555) 018-7231',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'MODERATE',
     assignedDoctor: 'Dr. Evelyn Reed, MD'
   },
   'VP-03': {
-    caregiverName: 'Jane Doe',
-    relation: 'Spouse / Primary Caregiver',
-    phone: '+1 (555) 019-2834',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'HIGH',
     assignedDoctor: 'Dr. Evelyn Reed, MD'
   },
   'VP-04': {
-    caregiverName: 'Robert Chen',
-    relation: 'Son',
-    phone: '+1 (555) 014-9921',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'MODERATE',
     assignedDoctor: 'Dr. Alan Morales, MD'
   },
   'VP-05': {
-    caregiverName: 'Anita Patel',
-    relation: 'Daughter',
-    phone: '+1 (555) 016-3382',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'LOW',
     assignedDoctor: 'Dr. Alan Morales, MD'
   },
   'VP-06': {
-    caregiverName: 'Coach Dave Miller',
-    relation: 'Athletic Trainer',
-    phone: '+1 (555) 011-8854',
+    caregiverName: 'Abdul Ashik',
+    relation: 'Primary Caregiver',
+    phone: '+91 9600593690',
     riskTier: 'LOW',
     assignedDoctor: 'Dr. Evelyn Reed, MD'
   }
@@ -181,9 +181,9 @@ async function getPatients(req, res) {
     const patientRoster = await Promise.all(
       personas.map(async (p) => {
         const caregiverInfo = CAREGIVER_ROSTER[p.id] || {
-          caregiverName: 'Primary Contact',
-          relation: 'Caregiver',
-          phone: '+1 (555) 010-0000',
+          caregiverName: 'Abdul Ashik',
+          relation: 'Primary Caregiver',
+          phone: '+91 9600593690',
           riskTier: p.riskTier || 'LOW',
           assignedDoctor: 'Dr. Evelyn Reed, MD'
         };
@@ -663,7 +663,7 @@ async function caregiverAcknowledge(req, res) {
     const {
       alertId,
       patientId = 'VP-03',
-      caregiverName = 'Jane Doe (Spouse)',
+      caregiverName = 'Abdul Ashik (Primary Caregiver)',
       actionTaken = 'contacted_patient_verbal_check'
     } = req.body;
 

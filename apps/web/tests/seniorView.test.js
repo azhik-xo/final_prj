@@ -414,13 +414,13 @@ describe('SeniorGlucoseView Component (ADR-008 & TASK-M3-SENIOR)', () => {
       />
     );
 
-    expect(screen.getByText(/Primary Contact: Sarah \(Daughter\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+91 98765 43210/i)).toBeInTheDocument();
+    expect(screen.getByText(/Primary Contact: Abdul Ashik \(Primary Caregiver\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+91 9600593690/i)).toBeInTheDocument();
 
     const callBtn = screen.getByTestId('senior-caregiver-call-button');
     fireEvent.click(callBtn);
 
-    expect(screen.getByText(/Connecting call to Sarah/i)).toBeInTheDocument();
+    expect(screen.getByText(/Connecting call to Abdul Ashik/i)).toBeInTheDocument();
   });
 
   it('contains mandatory simulation disclaimer per ADR-007 and ADR-008', () => {

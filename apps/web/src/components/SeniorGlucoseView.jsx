@@ -445,9 +445,9 @@ export default function SeniorGlucoseView({ reading, prediction, persona }) {
     };
   }, []);
 
-  const caregiverName = persona?.caregiver?.caregiverName || 'Sarah';
-  const caregiverRelation = persona?.caregiver?.relation || 'Daughter';
-  const caregiverPhone = persona?.caregiver?.phone || '+91 98765 43210';
+  const caregiverName = persona?.caregiver?.caregiverName || 'Abdul Ashik';
+  const caregiverRelation = persona?.caregiver?.relation || 'Primary Caregiver';
+  const caregiverPhone = persona?.caregiver?.phone || '+91 9600593690';
   const caregiverDisplay = caregiverName.includes('(')
     ? caregiverName
     : `${caregiverName} (${caregiverRelation})`;

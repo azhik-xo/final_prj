@@ -269,7 +269,8 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
       assert.ok(vp03);
       assert.equal(vp03.riskTier, 'HIGH');
       assert.ok(vp03.activeAlert, 'VP-03 must show active alert in caregiver roster');
-      assert.equal(vp03.caregiver.caregiverName, 'Jane Doe');
+      assert.equal(vp03.caregiver.caregiverName, 'Abdul Ashik');
+      assert.equal(vp03.caregiver.phone, '+91 9600593690');
     });
 
     it('caregiver remotely acknowledges emergency alert, disengaging escalation', async () => {
@@ -282,7 +283,7 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
         .send({
           alertId: activeAlert.alertId,
           patientId: 'VP-03',
-          caregiverName: 'Jane Doe (Spouse)',
+          caregiverName: 'Abdul Ashik (Primary Caregiver)',
           actionTaken: 'remote_caregiver_administered_orange_juice'
         });
 

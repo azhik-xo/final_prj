@@ -212,7 +212,8 @@ describe('EmergencyHubPage (Module M7 / TASK-M7-FULL)', () => {
     await renderEmergencyPage();
 
     expect(screen.getByText(/Emergency Contact Notification Roster/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Jane Doe \(Spouse\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Abdul Ashik \(Primary Caregiver\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\+91 9600593690/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Dr\. Robert Vance, MD/i)).toBeInTheDocument();
     expect(screen.getByText(/Metro EMS Ambulance Services/i)).toBeInTheDocument();
   });

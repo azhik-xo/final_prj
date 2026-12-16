@@ -49,7 +49,7 @@ describe('RBAC Authentication & Session Components (TASK-M8-01)', () => {
                 token: 'jwt_login_caregiver',
                 user: {
                   id: 'usr_sim_caregiver_01',
-                  name: 'Jane Doe (Primary Caregiver)',
+                  name: 'Abdul Ashik (Primary Caregiver)',
                   email: 'caregiver@glucoguard.sim',
                   role: 'caregiver',
                   source: 'simulation'

@@ -38,14 +38,12 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 function buildEmergencyContacts(patientMeta) {
   const isDefaultVp03 = patientMeta.id === 'VP-03';
-  const cgName = isDefaultVp03
-    ? 'Jane Doe (Spouse)'
-    : patientMeta.caregiver?.caregiverName
-    ? `${patientMeta.caregiver.caregiverName}${patientMeta.caregiver.relation ? ` (${patientMeta.caregiver.relation})` : ''}`
-    : 'Primary Caregiver';
-  const cgPhone = isDefaultVp03
-    ? '+1 (555) 019-2834'
-    : patientMeta.caregiver?.phone || '+1 (555) 019-2834';
+  const rawCgName = patientMeta.caregiver?.caregiverName || 'Abdul Ashik';
+  const rawRelation = patientMeta.caregiver?.relation || 'Primary Caregiver';
+  const cgName = rawCgName.includes('(')
+    ? rawCgName
+    : `${rawCgName}${rawRelation ? ` (${rawRelation})` : ''}`;
+  const cgPhone = patientMeta.caregiver?.phone || '+91 9600593690';
   const doctorName = isDefaultVp03
     ? 'Dr. Robert Vance, MD'
     : patientMeta.caregiver?.assignedDoctor || 'Dr. Evelyn Reed, MD';
@@ -55,7 +53,7 @@ function buildEmergencyContacts(patientMeta) {
       role: 'Primary Caregiver',
       name: cgName,
       phone: cgPhone,
-      relationship: patientMeta.caregiver?.relation || 'Family Member',
+      relationship: rawRelation,
       channel: 'SMS & Critical Push Notification',
       status: 'Verified & Active'
     },
@@ -577,7 +575,7 @@ export default function EmergencyHubPage() {
                 </p>
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] text-slate-500">
-                Recipient: Jane Doe (Spouse) &bull; Verified
+                Recipient: {emergencyContacts[0]?.name || 'Abdul Ashik (Primary Caregiver)'} &bull; Verified
               </div>
             </div>
 

@@ -238,7 +238,7 @@ describe('Unified 6-Patient Simulation Roster & Single-Patient Sync (TASK-PATIEN
   it('displays all 6 patients on Caregiver Portal with ACTIVE marker and Monitor on Dashboard action', async () => {
     setAuthSession('test_cg_jwt', {
       id: 'usr_sim_cg_01',
-      name: 'Jane Doe (Caregiver)',
+      name: 'Abdul Ashik (Primary Caregiver)',
       email: 'caregiver@glucoguard.sim',
       role: 'caregiver'
     });

@@ -32,9 +32,9 @@ const MOCK_PATIENTS = [
     statusCategory: 'in_range',
     riskTier: 'LOW',
     caregiver: {
-      caregiverName: 'Sarah Miller',
-      relation: 'Self',
-      phone: '+1 (555) 012-4411',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     },
     activeAlert: null,
@@ -54,9 +54,9 @@ const MOCK_PATIENTS = [
     statusCategory: 'very_low',
     riskTier: 'HIGH',
     caregiver: {
-      caregiverName: 'Jane Doe',
-      relation: 'Spouse',
-      phone: '+1 (555) 019-2834',
+      caregiverName: 'Abdul Ashik',
+      relation: 'Primary Caregiver',
+      phone: '+91 9600593690',
       assignedDoctor: 'Dr. Evelyn Reed, MD'
     },
     activeAlert: {
@@ -223,7 +223,7 @@ describe('Caregiver Oversight Portal Page (apps/web/src/app/caregiver/page.js)',
   beforeEach(() => {
     setAuthSession('test_cg_jwt', {
       id: 'usr_sim_cg_01',
-      name: 'Jane Doe (Caregiver)',
+      name: 'Abdul Ashik (Primary Caregiver)',
       email: 'caregiver@glucoguard.sim',
       role: 'caregiver'
     });

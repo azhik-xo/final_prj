@@ -27,7 +27,7 @@ export const DEMO_ACCOUNTS = [
   {
     role: 'caregiver',
     title: 'Caregiver Simulation Account',
-    name: 'Jane Doe (Primary Caregiver)',
+    name: 'Abdul Ashik (Primary Caregiver)',
     email: 'caregiver@glucoguard.sim',
     passwordHint: 'Caregiver@123',
     patientId: 'VP-03',
