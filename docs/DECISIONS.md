@@ -21,6 +21,7 @@ This document formalizes the key architectural, technical, and safety decisions 
 - [ADR-013: Role-Based Access Control (RBAC), Interactive SOS Mapping & Multi-Horizon Telemetry](#adr-013-role-based-access-control-rbac-interactive-sos-mapping--multi-horizon-telemetry)
 - [ADR-014: Visual-First Clinical Design System, Left Sidebar Shell & SVG Data Visualization Aids](#adr-014-visual-first-clinical-design-system-left-sidebar-shell--svg-data-visualization-aids)
 - [ADR-015: Card Craft Refinement & Visual-First Diet and Workout Planners](#adr-015-card-craft-refinement--visual-first-diet-and-workout-planners)
+- [ADR-016: Unified 6-Patient Simulation Switcher, Active Patient Dashboard Synchronization & Multi-Patient Caregiver Oversight](#adr-016-unified-6-patient-simulation-switcher-active-patient-dashboard-synchronization--multi-patient-caregiver-oversight)
 
 ---
 
@@ -342,3 +343,25 @@ This document formalizes the key architectural, technical, and safety decisions 
 - **Trade-offs:**  
   *Pros:* Dramatic reduction in reading cognitive load on meal/exercise planning; cohesive visual craft matching modern digital health SaaS platforms.  
   *Cons:* Increased SVG component complexity covered via updated Jest regression suites.
+
+
+---
+
+### ADR-016: Unified 6-Patient Simulation Switcher, Active Patient Dashboard Synchronization & Multi-Patient Caregiver Oversight
+- **Status:** **APPROVED**
+- **Date:** 2026-12-16
+- **Context:**  
+  Previously, the Virtual CGM Simulator Lab exposed `"1. Select Clinical Persona"` only in local client state until simulation started, Patient Dashboard (`/`), Diet (`/diet`), Workout (`/workout`), and Emergency (`/emergency`) defaulted to `usr_patient_03` / unfiltered CGM queries, Socket.IO rolling buffers mixed readings across personas, and the backend did not preserve per-patient latest simulated readings when switching between the 6 personas (`VP-01`..`VP-06`).
+- **Decision:**  
+  Introduce unified synthetic patient identities and strict patient-scoped telemetry across all layers:
+  1. *Enriched 6-Patient Roster (`personas.js`):* Extend `VP-01`..`VP-06` with distinct simulated patient identities (`patientName`, `age`, `condition`, `riskTier`) aligned with caregiver relationships while keeping existing schema keys (`id`, `name`, `userId`, `deviceId`, `baseline`, `targetRange`, `volatility`) intact.
+  2. *Backend Active-Patient Selection & Per-Patient Cache (`simulator.service.js`, `simulator.routes.js`, `cgm.routes.js`, `cgmSocket.js`):*  
+     - Add `POST /api/v1/simulator/select-patient` to persist and broadcast (`cgm:status`) the chosen active patient even when paused/stopped, and seamlessly switch active simulation streams if already running.  
+     - Maintain per-patient latest/recent telemetry maps (`latestReadingsByPersona`, `rollingReadingsByPersona`) and strictly scope `/api/v1/cgm/history`, `/api/v1/cgm/prediction`, and `/api/v1/alerts/active` queries by patient (`personaId`, `userId`, `deviceId`) so one patient's data never bleeds into another patient's dashboard.
+  3. *Frontend Synchronization (`/simulator`, `/`, `/caregiver`, `/diet`, `/workout`, `/emergency`):*  
+     - Relabel Simulation Lab selector from `"1. Select Clinical Persona"` to **`"1. Select Patient"`** with 6 named synthetic patients and immediate dashboard sync.  
+     - Patient Dashboard (`/`) subscribes to `cgm:status` and cross-tab storage/custom events to display only the active selected patient's readings, profile card, charts, predictions, and alerts.  
+     - Caregiver Oversight Portal (`/caregiver`) displays **all 6 patients (`VP-01`..`VP-06`)** with live glucose updates, active-simulation badges, live position markers on target range bars, and quick dashboard switching while retaining RBAC guards (`ADR-013`).
+- **Trade-offs:**  
+  *Pros:* Selecting any patient in Simulation Lab cleanly drives the entire single-patient view (`/`), while Caregiver Portal provides complete simultaneous oversight of all 6 patients.  
+  *Cons:* Requires coordinated state clearing when switching patients and explicit per-patient scoping on API queries.

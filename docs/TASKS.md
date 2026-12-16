@@ -60,6 +60,7 @@
 | **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **APPROVED** | Developer AI |
 | **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **APPROVED** | Developer AI |
+| **`TASK-PATIENT-ROSTER`** | **M1+M2+M3+M8** | Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster | `TASK-UI-PHASE2` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -585,6 +586,45 @@
      - Zero Unicode emojis across all source files (`apps/web/src`).
      - Add/update Jest visual aid assertions in `apps/web/tests/diet.test.js`, `apps/web/tests/workout.test.js`, and `apps/web/tests/page.test.js` (keeping 100% pass rate!).
      - Run `npm.cmd --prefix apps/web test`, `npm.cmd --prefix apps/web run build`, and `npm.cmd --prefix apps/api test`.
+
+### `TASK-PATIENT-ROSTER`: Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster
+- **Module:** M1, M2, M3, M8 (Personas + Simulator Engine + Dashboard Sync + Caregiver Portal)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-UI-PHASE2`
+- **Architectural Reference:** `ADR-002`, `ADR-004`, `ADR-007`, `ADR-012`, `ADR-013`, `ADR-016`
+- **Description:**  
+  Replace generic `"Select Clinical Persona"` labeling with a unified **6-patient selector** in Simulation Lab so selecting any patient drives that specific patient's live view across Patient Dashboard (and planner/emergency context), while Caregiver Portal displays full live details for **all 6 patients** simultaneously:
+  1. **6 Synthetic Patient Identities (`apps/api/src/simulator/personas.js` & `simulatorEngine.js`):**
+     - Enrich `VP-01`..`VP-06` with `patientName`, `age`, `condition`, and `riskTier` while preserving all existing fields (`id`, `name`, `userId`, `deviceId`, `baseline`, `minBaseline`, `maxBaseline`, `targetRange`, `volatility`, `arPhi`, `circadianAmplitude`, `clearanceRate`, `insulinSensitivity`, `description`):
+       * `VP-01`: `Sarah Miller`, Age 29, `Healthy (Non-Diabetic)`, `LOW`
+       * `VP-02`: `Elena Vance`, Age 34, `Well-Managed Type 1`, `MODERATE`
+       * `VP-03`: `Alex Morgan`, Age 28, `Brittle Type 1 (High Risk)`, `HIGH`
+       * `VP-04`: `Arthur Chen`, Age 62, `Type 2 (Insulin Resistant)`, `MODERATE`
+       * `VP-05`: `Rajesh Patel`, Age 54, `Pre-Diabetes (IGT)`, `LOW`
+       * `VP-06`: `Liam Carter`, Age 25, `Active Athlete`, `LOW`
+     - Attach `personaId: this.persona.id` and `patientName: this.persona.patientName` alongside existing telemetry payload keys in `simulatorEngine.js`.
+  2. **Backend Active Patient Selection & Per-Patient Scoping (`apps/api`):**
+     - `simulator.service.js`: Track `selectedPersonaId` (default `'VP-03'`), maintain `latestReadingsByPersona` & `recentReadingsByPersona` maps updated on every tick, add `selectPatient(personaId)` (switching running engine stream cleanly if active, or updating selected idle patient & emitting `cgm:status`), and expose `personaId`, `patientName`, `condition`, `age`, `userId`, `deviceId`, `selectedPatient`, and `latestReading` in `getStatus()`.
+     - `simulator.routes.js`: Add `POST /api/v1/simulator/select-patient` validating `personaId` (`400` on invalid ID) and returning `{ success: true, data: { status, selectedPatient }, source: 'simulation' }`.
+     - `cgm.routes.js` & `cgmSocket.js`: Strictly scope `GET /api/v1/cgm/history` and `GET /api/v1/cgm/prediction` by patient (`personaId`, `userId`, `deviceId`) so one patient's readings never bleed into another; key Socket.IO rolling buffers per patient, pass exact `personaId` (fixing string name passed to `aiService.getPrediction`), tag `cgm:prediction` with `{ personaId, userId, deviceId }`, and listen for `simulator:select_patient`.
+     - `clinical.controller.js`: Update `getPatients` (`GET /api/v1/clinical/patients`) to merge live active tick / `latestReadingsByPersona` / MongoDB latest query (`{ $or: [{ personaId: p.id }, { persona: p.id }, { userId: p.userId }, { deviceId: p.deviceId }] }`) / persona baseline for **all 6 patients**, returning `patientName`, `age`, `condition`, `isActiveInDashboard`, `isSimulating`, `caregiver`, `activeAlert`, and telemetry stats. Also include optional `patientName` on `clinical/page.js` `PERSONAS_LIST`.
+  3. **Simulation Lab Patient Selector (`apps/web/src/app/simulator/page.js` & `SimulatorControls.jsx`):**
+     - Change heading `"1. Select Clinical Persona"` -> **`"1. Select Patient"`** (and `SimulatorControls.jsx` label -> `"Select Patient"`).
+     - Show all 6 named patients in dropdown options (`VP-0X • Patient Name — Condition (Fasting: X mg/dL)`), allow selecting patients even while running (switching cleanly), call `POST /api/v1/simulator/select-patient` + persist `glucoguard_active_patient_id` in `localStorage` immediately on selection, update Simulation Lab chart for the newly chosen patient, and show `Patient Name`, `Age`, `Condition` + quick `"View Patient Dashboard"` link in Column 1 preview.
+  4. **Single-Patient Dashboard Sync (`apps/web/src/app/page.js`, `MetricCards.jsx`, `SeniorGlucoseView.jsx`, `/diet`, `/workout`, `/emergency`):**
+     - Patient Dashboard syncs with `GET /api/v1/simulator/status`, `cgm:status` Socket.IO broadcasts, and `localStorage` changes so whichever patient is selected in Simulation Lab becomes the SOLE patient rendered on `/`: clear stale readings/alerts on patient switch, re-fetch patient-scoped history/prediction/alerts, filter incoming `cgm:reading` and `cgm:prediction` events to match the active patient, and display `patientName` + `condition` in header/profile card/Senior View.
+     - Sync `/diet`, `/workout`, and `/emergency` `userId` with the active patient instead of hardcoding `'usr_patient_03'`.
+  5. **All-6 Patients Live Caregiver Oversight (`apps/web/src/app/caregiver/page.js`):**
+     - Render all 6 patients cleanly with `patientName`, `age`, `condition`, `VP-0X` badge, `ACTIVE` / `LIVE` badge when currently active/simulating in Simulation Lab, Current Glucose + Trend + Velocity, Target Range bar **with a live position pin marker**, Caregiver Name/Relation/Phone, Attending Physician, and a **"Monitor on Dashboard"** button (calls `POST /api/v1/simulator/select-patient` & opens/syncs `/`) alongside **"View AGP Profile"**.
+     - Add live Socket.IO subscription (`cgm:reading`, `cgm:status`, `cgm:alert`, `cgm:alert_acknowledged`) on `/caregiver` alongside polling while preserving RBAC (`RoleGuard`).
+- **Acceptance Criteria:**
+  1. Simulation Lab header reads `"1. Select Patient"` and offers 6 named patient profiles (`VP-01`..`VP-06`) that immediately sync via `POST /api/v1/simulator/select-patient` + Socket.IO + `localStorage`.
+  2. Patient Dashboard (`/`) displays ONLY the selected patient's profile name, telemetry history, AI forecast, and emergency alerts with zero cross-patient reading bleed.
+  3. Caregiver Portal (`/caregiver`) & `GET /api/v1/clinical/patients` display detailed live status cards for all 6 patients (`VP-01`..`VP-06`), reflecting simulator readings, target range markers, caregiver metadata, and active alerts.
+  4. Zero Unicode emojis in source files (`apps/web/src`, `apps/api/src`); all API, Web Jest + Next.js build, and AI engine suites pass cleanly with new tests covering patient switching & per-patient scoping.
+
+---
 
 ### `TASK-M4-FULL`: AI Intelligence Engine: Trend Analytics, Short-Term Forecasting (15/30/45m) & Anomaly Detection
 - **Module:** M4 (AI Intelligence Engine)
