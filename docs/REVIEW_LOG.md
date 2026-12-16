@@ -951,3 +951,68 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - Optional UI visual overhaul Phase 3 (`/emergency`, `/caregiver`, `/clinical`) or `TASK-M0-02` / legacy `TASKS.md` ledger cleanup upon Project Owner direction.
 
 ---
+
+### REV-016: Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster
+- **TASK ID:** `TASK-PATIENT-ROSTER`
+- **MODULE:** M1, M2, M3, M8 (Personas + Simulator Engine + Patient Dashboard + Caregiver & Clinical Oversight)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Replaced `"1. Select Clinical Persona"` with **`"1. Select Patient"`** across Simulation Lab ([simulator/page.js](file:///d:/mini-project/final-prj/apps/web/src/app/simulator/page.js) & [SimulatorControls.jsx](file:///d:/mini-project/final-prj/apps/web/src/components/SimulatorControls.jsx)) featuring 6 named synthetic patients (`VP-01`..`VP-06`: Sarah Miller, Elena Vance, Alex Morgan, Arthur Chen, Rajesh Patel, Liam Carter)
+- [x] Added `POST /api/v1/simulator/select-patient`, per-patient latest/recent reading buffers (`latestReadingsByPersona`, `recentReadingsByPersona`, `rollingReadingsByPersona`), and strict patient scoping on `/api/v1/cgm/history`, `/api/v1/cgm/prediction`, and Socket.IO broadcasts (`cgmSocket.js`)
+- [x] Synchronized Patient Dashboard (`/`), `MetricCards.jsx`, `SeniorGlucoseView.jsx`, `/diet`, `/workout`, and `/emergency` so choosing any patient renders ONLY that active patient's profile, telemetry, AI forecasts, and alerts without cross-patient bleed
+- [x] Upgraded Caregiver Oversight Portal (`/caregiver`) and `GET /api/v1/clinical/patients` to render all 6 simulated patients simultaneously with live glucose updates, target range pin markers, `ACTIVE`/`LIVE` badges, `"Monitor on Dashboard"` + `"View AGP Profile"` controls, and preserved `RoleGuard` RBAC
+- [x] Zero Unicode emojis verified in source files (`apps/web/src`, `apps/api/src`); new API & Web regression suites added and passing cleanly
+
+**Files reviewed:**
+- `apps/api/package.json`
+- `apps/api/src/simulator/personas.js`
+- `apps/api/src/simulator/simulatorEngine.js`
+- `apps/api/src/models/glucoseReading.model.js`
+- `apps/api/src/services/simulator.service.js`
+- `apps/api/src/routes/simulator.routes.js`
+- `apps/api/src/routes/cgm.routes.js`
+- `apps/api/src/sockets/cgmSocket.js`
+- `apps/api/src/controllers/clinical.controller.js`
+- `apps/api/tests/patientRoster.test.js`
+- `apps/web/src/lib/patientContext.js`
+- `apps/web/src/app/simulator/page.js`
+- `apps/web/src/components/SimulatorControls.jsx`
+- `apps/web/src/app/page.js`
+- `apps/web/src/components/MetricCards.jsx`
+- `apps/web/src/components/SeniorGlucoseView.jsx`
+- `apps/web/src/app/caregiver/page.js`
+- `apps/web/src/app/clinical/page.js`
+- `apps/web/src/app/diet/page.js`
+- `apps/web/src/app/workout/page.js`
+- `apps/web/src/app/emergency/page.js`
+- `apps/web/tests/patientRoster.test.js`
+- `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/api test`: 89 passed, 0 failed across 29 suites.
+- `npm.cmd --prefix apps/web test`: 68 passed, 0 failed across 8 suites.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes built cleanly.
+- `services\ai-engine\.venv\Scripts\pytest.exe services\ai-engine\tests`: 31 passed, 0 failed (1 deprecation warning).
+- Zero-emoji scan (`apps/web/src` & `apps/api/src`): `0` Unicode emojis found.
+
+**Findings:**
+- Strict scoping (`resolveQueryScope` + `payloadMatchesPatient` + per-patient `rollingReadingsByPersona` buffers) prevents telemetry bleed across patients when switching streams live or while idle. Semantic `<article>` cards, explicit `<label for>` bindings, and disambiguated button `aria-label` attributes keep accessibility high across the 6-patient views.
+
+**Security concerns:**
+- None (`RoleGuard` and backend JWT/RBAC permissions on `/api/v1/clinical/*` remain strictly enforced).
+
+**Missing functionality:**
+- None.
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-PATIENT-ROSTER` (commit `5d41772`) is formally **APPROVED**.
+
+**Next recommended task:**
+- Optional UI visual overhaul Phase 3 (`/emergency`, `/caregiver`, `/clinical`) or `TASK-M0-02` / legacy `TASKS.md` ledger cleanup upon Project Owner direction.
+
+---

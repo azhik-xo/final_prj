@@ -60,7 +60,7 @@
 | **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **APPROVED** | Developer AI |
 | **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **APPROVED** | Developer AI |
-| **`TASK-PATIENT-ROSTER`** | **M1+M2+M3+M8** | Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster | `TASK-UI-PHASE2` | **IN_REVIEW** | Developer AI |
+| **`TASK-PATIENT-ROSTER`** | **M1+M2+M3+M8** | Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster | `TASK-UI-PHASE2` | **APPROVED** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -589,7 +589,7 @@
 
 ### `TASK-PATIENT-ROSTER`: Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster
 - **Module:** M1, M2, M3, M8 (Personas + Simulator Engine + Dashboard Sync + Caregiver Portal)
-- **Status:** **`IN_REVIEW`**
+- **Status:** **`APPROVED`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-UI-PHASE2`
 - **Architectural Reference:** `ADR-002`, `ADR-004`, `ADR-007`, `ADR-012`, `ADR-013`, `ADR-016`
