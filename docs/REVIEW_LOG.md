@@ -1016,3 +1016,60 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - Optional UI visual overhaul Phase 3 (`/emergency`, `/caregiver`, `/clinical`) or `TASK-M0-02` / legacy `TASKS.md` ledger cleanup upon Project Owner direction.
 
 ---
+
+### REV-017: Primary Caregiver Assignment (Abdul Ashik / +91 9600593690) Across All 6 Patients
+- **TASK ID:** `TASK-CAREGIVER-UPDATE`
+- **MODULE:** M3, M7, M8 (Senior Care View, Emergency Hub, Caregiver Portal & Demo Auth)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Updated all 6 entries (`VP-01`..`VP-06`) and defaults in `CAREGIVER_ROSTER` (`apps/api/src/controllers/clinical.controller.js`) and `FALLBACK_PATIENTS` (`apps/web/src/lib/patientContext.js`) to `caregiverName: 'Abdul Ashik'`, `relation: 'Primary Caregiver'`, `phone: '+91 9600593690'`
+- [x] Updated Caregiver demo credentials & MongoDB seed sync in `apps/api/src/models/user.model.js` and `apps/web/src/lib/auth.js` (`Abdul Ashik (Primary Caregiver)`) so existing persisted users sync cleanly
+- [x] Updated `SeniorGlucoseView.jsx` fallback contact (`Abdul Ashik`, `+91 9600593690`), `emergency/page.js` `buildEmergencyContacts` & Stage 2 SOS recipient card, and sanitized `tel:` links in `caregiver/page.js` (`tel:+919600593690`)
+- [x] Verified zero remaining stale caregiver names/numbers (`Jane Doe`, `019-2834`, `98765 43210`) across application source and test suites
+- [x] Updated affected unit/integration tests cleanly with 0 Unicode emojis and passing build
+
+**Files reviewed:**
+- `apps/api/src/controllers/clinical.controller.js`
+- `apps/api/src/models/user.model.js`
+- `apps/api/tests/clinical.test.js`
+- `apps/api/tests/e2e.test.js`
+- `apps/web/src/lib/patientContext.js`
+- `apps/web/src/lib/auth.js`
+- `apps/web/src/components/SeniorGlucoseView.jsx`
+- `apps/web/src/app/emergency/page.js`
+- `apps/web/src/app/caregiver/page.js`
+- `apps/web/tests/auth.test.js`
+- `apps/web/tests/clinical.test.js`
+- `apps/web/tests/emergency.test.js`
+- `apps/web/tests/patientRoster.test.js`
+- `apps/web/tests/seniorView.test.js`
+- `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/api test`: 89 passed, 0 failed across 29 suites.
+- `npm.cmd --prefix apps/web test`: 68 passed, 0 failed across 8 suites.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes built cleanly.
+- Stale reference scan (`apps/api/src`, `apps/api/tests`, `apps/web/src`, `apps/web/tests`): `0` matches.
+- Zero-emoji scan (`apps/web/src` & `apps/api/src`): `0` Unicode emojis found.
+
+**Findings:**
+- Updating `ensureDemoAccountsSeeded()` to `$set: { name: seed.name }` ensures live MongoDB Atlas environments update pre-seeded `caregiver@glucoguard.sim` documents automatically without dropping accounts. `emergency/page.js` Stage 2 Caregiver SOS card now dynamically tracks `emergencyContacts[0]?.name`.
+
+**Security concerns:**
+- None.
+
+**Missing functionality:**
+- None.
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-CAREGIVER-UPDATE` (commit `d87499b`) is formally **APPROVED**.
+
+**Next recommended task:**
+- Optional UI visual overhaul Phase 3 (`/emergency`, `/caregiver`, `/clinical`) or `TASK-M0-02` / legacy `TASKS.md` ledger cleanup upon Project Owner direction.
+
+---
