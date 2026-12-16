@@ -58,6 +58,7 @@
 | **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **APPROVED** | Developer AI |
 | **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **APPROVED** | Developer AI |
+| **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -532,6 +533,24 @@
      - Zero emojis across all files; exclusively Lucide React library icons and crisp SVG graphics.
      - Consult `modern-web-guidance` before frontend changes (popover/disclosure, responsive sidebar/nav accessibility).
      - Add unit tests in `apps/web/tests/page.test.js` verifying `GlucoseArcGauge`, `TirDonutCard`, sidebar/safety-notice popover or compact clinical notice, and preserved assertions; ensure all Jest (`apps/web`), Node (`apps/api`), Pytest (`services/ai-engine`), and `next build` pass cleanly.
+
+### `TASK-UI-CHART-FIX`: Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab)
+- **Module:** M3 (Patient Dashboard & Simulation Lab Charts)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-UI-PHASE1`
+- **Architectural Reference:** `ADR-014`
+- **Description:**  
+  Resolve the blank Recharts `<ResponsiveContainer>` regression introduced in commit `225bd94`:
+  1. **Root Cause:** Putting `flex flex-col` on `GlucoseChart.jsx`'s outer wrapper alongside `flex-1 min-h-[280px]` (`flex-basis: 0%`) caused Recharts `<ResponsiveContainer width="100%" height="100%">` to measure an indefinite/zero height (`calculatedHeight = 0`) when mounted inside auto-height containers (both `/simulation` and `/` flex columns), resulting in a completely blank white chart box even with 50 readings loaded.
+  2. **Fix in `apps/web/src/components/GlucoseChart.jsx`:**
+     - Replace `className="w-full h-72 sm:h-80 flex-1 min-h-[280px] pt-2"` with `className="w-full h-[300px] sm:h-[320px] shrink-0 pt-2"` (remove `flex-1`).
+     - Pass explicit numeric height `<ResponsiveContainer width="100%" height={300}>` so Recharts unconditionally calculates `height = 300px` regardless of CSS Flexbox/Grid nesting.
+  3. **Polish in `apps/web/src/app/simulator/page.js`:**
+     - Clean up the redundant double-card border wrapping `<GlucoseChart readings={readings} />` while keeping the `Latest` reading status strip cleanly visible above or integrated.
+  4. **Verification:**
+     - Add regression test in `apps/web/tests/page.test.js` asserting `<GlucoseChart />` renders a non-zero height chart container (`.recharts-responsive-container` style `height: 300px` and non-empty SVG/LineChart without `flex-1` collapse).
+     - Run `npm.cmd --prefix apps/web test`, `npm.cmd --prefix apps/web run build`, and verify cleanly in Chromium/Playwright if available or via DOM inspection.
 
 ### `TASK-M4-FULL`: AI Intelligence Engine: Trend Analytics, Short-Term Forecasting (15/30/45m) & Anomaly Detection
 - **Module:** M4 (AI Intelligence Engine)
