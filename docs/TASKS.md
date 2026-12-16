@@ -61,6 +61,7 @@
 | **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **APPROVED** | Developer AI |
 | **`TASK-PATIENT-ROSTER`** | **M1+M2+M3+M8** | Unified 6-Patient Simulation Selector, Single-Patient Dashboard Sync & All-6 Caregiver Roster | `TASK-UI-PHASE2` | **APPROVED** | Developer AI |
+| **`TASK-CAREGIVER-UPDATE`** | **M3+M7+M8** | Assign Abdul Ashik (+91 9600593690) as Primary Caregiver Across All 6 Patients, Auth, Senior View & Emergency Hub | `TASK-PATIENT-ROSTER` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -623,6 +624,32 @@
   2. Patient Dashboard (`/`) displays ONLY the selected patient's profile name, telemetry history, AI forecast, and emergency alerts with zero cross-patient reading bleed.
   3. Caregiver Portal (`/caregiver`) & `GET /api/v1/clinical/patients` display detailed live status cards for all 6 patients (`VP-01`..`VP-06`), reflecting simulator readings, target range markers, caregiver metadata, and active alerts.
   4. Zero Unicode emojis in source files (`apps/web/src`, `apps/api/src`); all API, Web Jest + Next.js build, and AI engine suites pass cleanly with new tests covering patient switching & per-patient scoping.
+
+---
+
+### `TASK-CAREGIVER-UPDATE`: Assign Abdul Ashik (+91 9600593690) as Primary Caregiver Across All 6 Patients
+- **Module:** M3, M7, M8 (Senior Care View, Emergency Hub, Caregiver Portal & Demo Caregiver Auth)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-PATIENT-ROSTER`
+- **Architectural Reference:** `ADR-007`, `ADR-011`, `ADR-013`, `ADR-016`
+- **Description:**  
+  Assign **Abdul Ashik** (`+91 9600593690`) as the **Primary Caregiver** across all 6 simulated patients (`VP-01`..`VP-06`), Demo Caregiver account, Patient Dashboard Senior Care View, Caregiver Oversight Portal, and Emergency Hub:
+  1. **Backend Roster & Auth (`apps/api`):**
+     - `apps/api/src/controllers/clinical.controller.js`: Update all 6 entries in `CAREGIVER_ROSTER` (`VP-01`..`VP-06`) to `caregiverName: 'Abdul Ashik'`, `relation: 'Primary Caregiver'`, `phone: '+91 9600593690'` (keeping per-patient `riskTier` and `assignedDoctor`), and update `caregiverAcknowledge` default parameter to `'Abdul Ashik (Primary Caregiver)'`.
+     - `apps/api/src/models/user.model.js`: Update `usr_sim_caregiver_01` demo seed `name` to `'Abdul Ashik (Primary Caregiver)'` and sync `name` on `ensureDemoAccountsSeeded()` so existing MongoDB records also reflect the updated caregiver name cleanly.
+  2. **Frontend Context, Senior View, Auth & Emergency Hub (`apps/web`):**
+     - `apps/web/src/lib/patientContext.js`: Set `caregiverName: 'Abdul Ashik'`, `relation: 'Primary Caregiver'`, `phone: '+91 9600593690'` on all 6 `FALLBACK_PATIENTS`.
+     - `apps/web/src/lib/auth.js`: Update Caregiver demo account `name` to `'Abdul Ashik (Primary Caregiver)'`.
+     - `apps/web/src/components/SeniorGlucoseView.jsx`: Update fallback caregiver contact to `Abdul Ashik (Primary Caregiver)` and `+91 9600593690`.
+     - `apps/web/src/app/emergency/page.js`: Update `buildEmergencyContacts` and Stage 2 Caregiver SOS card recipient to dynamically display `Abdul Ashik (Primary Caregiver)` and `+91 9600593690`.
+     - `apps/web/src/app/caregiver/page.js`: Sanitize `tel:` links cleanly (`+919600593690`).
+  3. **Tests & Verification:**
+     - Update affected API & Web test suites (`clinical.test.js`, `e2e.test.js`, `auth.test.js`, `emergency.test.js`, `patientRoster.test.js`, `seniorView.test.js`) and verify all tests + build pass cleanly with zero Unicode emojis.
+- **Acceptance Criteria:**
+  1. All 6 patients on `/caregiver` and `GET /api/v1/clinical/patients` list `Abdul Ashik` and `+91 9600593690`.
+  2. Senior Care View (`/`), Emergency Hub (`/emergency`), and Caregiver demo sign-in display `Abdul Ashik` and `+91 9600593690` regardless of which patient (`VP-01`..`VP-06`) is active.
+  3. All API tests, Web Jest tests, Next.js build, and zero-emoji scan pass cleanly.
 
 ---
 
