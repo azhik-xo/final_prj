@@ -57,7 +57,7 @@
 | **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **APPROVED** | Developer AI |
 | **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **APPROVED** | Developer AI |
 | **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **APPROVED** | Developer AI |
-| **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **READY** | Developer AI |
+| **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **IN_REVIEW** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -509,7 +509,7 @@
 
 ### `TASK-UI-PHASE1`: Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart
 - **Module:** M3 (App Shell & Real-Time Patient Dashboard)
-- **Status:** **`READY`**
+- **Status:** **`IN_REVIEW`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-M3-HORIZON`
 - **Architectural Reference:** `ADR-007`, `ADR-008`, `ADR-014`

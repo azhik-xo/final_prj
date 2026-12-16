@@ -3,75 +3,85 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  Activity,
+  Radio,
+  Utensils,
+  Dumbbell,
+  Siren,
+  Users,
+  Stethoscope
+} from 'lucide-react';
 
-const NAV_ITEMS = [
+const NAV_GROUPS = [
   {
-    href: '/',
-    label: 'Patient Dashboard',
-    base: 'text-slate-700 hover:text-emerald-700 hover:bg-slate-100',
-    active: 'text-emerald-900 bg-emerald-100 border border-emerald-300'
+    title: 'Monitoring',
+    items: [
+      { href: '/', label: 'Patient Dashboard', icon: Activity },
+      { href: '/simulation', label: 'Simulation Lab', icon: Radio }
+    ]
   },
   {
-    href: '/diet',
-    label: 'Diet Planner',
-    base: 'text-slate-700 hover:text-emerald-700 hover:bg-slate-100',
-    active: 'text-emerald-900 bg-emerald-100 border border-emerald-300'
+    title: 'AI Planners',
+    items: [
+      { href: '/diet', label: 'Diet Planner', icon: Utensils },
+      { href: '/workout', label: 'Workout Planner', icon: Dumbbell }
+    ]
   },
   {
-    href: '/workout',
-    label: 'Workout Planner',
-    base: 'text-slate-700 hover:text-emerald-700 hover:bg-slate-100',
-    active: 'text-emerald-900 bg-emerald-100 border border-emerald-300'
-  },
-  {
-    href: '/caregiver',
-    label: 'Caregiver Portal',
-    base: 'text-sky-800 bg-sky-50 border border-sky-200 hover:bg-sky-100',
-    active: 'text-sky-950 bg-sky-200 border border-sky-400'
-  },
-  {
-    href: '/clinical',
-    label: 'Doctor AGP',
-    base: 'text-indigo-800 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100',
-    active: 'text-indigo-950 bg-indigo-200 border border-indigo-400'
-  },
-  {
-    href: '/emergency',
-    label: 'Emergency Hub',
-    dot: 'bg-rose-600 animate-pulse',
-    base: 'text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100',
-    active: 'text-rose-950 bg-rose-200 border border-rose-400'
-  },
-  {
-    href: '/simulation',
-    label: 'Simulation Lab',
-    dot: 'bg-emerald-500 animate-ping',
-    base: 'text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100',
-    active: 'text-emerald-950 bg-emerald-200 border border-emerald-400'
+    title: 'Care & Safety',
+    items: [
+      { href: '/emergency', label: 'Emergency Hub', icon: Siren },
+      { href: '/caregiver', label: 'Caregiver Portal', icon: Users },
+      { href: '/clinical', label: 'Doctor AGP', icon: Stethoscope }
+    ]
   }
 ];
 
-export default function PrimaryNavLinks() {
+export default function PrimaryNavLinks({ onNavigate = null }) {
   const pathname = usePathname();
 
   return (
-    <div className="hidden md:flex items-center gap-2">
-      {NAV_ITEMS.map((item) => {
-        const isActive = pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? 'page' : undefined}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-              isActive ? item.active : item.base
-            }`}
-          >
-            {item.dot && <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} aria-hidden="true" />}
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+    <div className="space-y-5">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.title} className="space-y-1">
+          <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {group.title}
+          </p>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => {
+                      if (typeof onNavigate === 'function') {
+                        onNavigate();
+                      }
+                    }}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      isActive
+                        ? 'bg-emerald-50 text-emerald-950 font-bold border-l-4 border-emerald-600 shadow-2xs'
+                        : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-100/80 border-l-4 border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? 'text-emerald-600' : 'text-slate-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

@@ -6,13 +6,15 @@ import {
   Wifi, 
   WifiOff, 
   AlertTriangle, 
-  Activity, 
   Radio,
   SlidersHorizontal,
   HeartHandshake,
+  ChevronDown,
   X
 } from 'lucide-react';
 import MetricCards from '../components/MetricCards';
+import GlucoseArcGauge from '../components/GlucoseArcGauge';
+import TirDonutCard from '../components/TirDonutCard';
 import GlucoseChart from '../components/GlucoseChart';
 import AIPredictionCard from '../components/AIPredictionCard';
 import SeniorGlucoseView from '../components/SeniorGlucoseView';
@@ -258,31 +260,23 @@ export default function PatientDashboard() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1">
-      {/* Patient Header & Clinical Telemetry Status */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                <Radio className="w-3 h-3 text-emerald-600 animate-pulse" />
-                Continuous Interstitial Telemetry
-              </span>
-              <span className="text-xs font-mono text-slate-400">
-                Patient: <strong className="text-slate-700">{activePersona.name}</strong>
-              </span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full flex-1">
+      {/* Slim 1-Row Patient Dashboard Header */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs px-5 py-4 mb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
               Patient Continuous Glucose Monitor
             </h1>
-            <p className="mt-1 text-slate-600 text-xs md:text-sm">
-              Real-time metabolic trajectory, forward AI forecasting, and dynamic clinical emergency supervision.
-            </p>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
+              <Radio className="w-3 h-3 text-emerald-600 animate-pulse" aria-hidden="true" />
+              <span>{activePersona.id} &bull; {activePersona.name}</span>
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {/* View Mode Toggle Switch (TASK-M3-SENIOR) */}
-            <div className="inline-flex rounded-xl border border-slate-300 p-1 bg-slate-100 shadow-2xs">
+            <div className="inline-flex rounded-xl border border-slate-300 p-0.5 bg-slate-100 shadow-2xs">
               <button
                 type="button"
                 onClick={() => handleToggleView('clinical')}
@@ -294,7 +288,7 @@ export default function PatientDashboard() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Clinical View</span>
               </button>
               <button
@@ -308,7 +302,7 @@ export default function PatientDashboard() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <HeartHandshake className="w-3.5 h-3.5" />
+                <HeartHandshake className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Senior Care View</span>
               </button>
             </div>
@@ -321,26 +315,15 @@ export default function PatientDashboard() {
             }`}>
               {socketConnected ? (
                 <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600 animate-pulse" aria-hidden="true" />
                   <span>Telemetry Live</span>
                 </>
               ) : (
                 <>
-                  <WifiOff className="w-3.5 h-3.5 text-rose-600" />
+                  <WifiOff className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" />
                   <span>Connecting...</span>
                 </>
               )}
-            </div>
-
-            {/* Sensor Device Badge */}
-            <div className="text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200 font-mono flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-slate-500" />
-              <span>{activePersona.deviceId || 'CGM-SENSOR-001'}</span>
-            </div>
-
-            {/* Discreet Simulation Tag per ADR-007 */}
-            <div className="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 font-mono">
-              source: simulation
             </div>
           </div>
         </div>
@@ -351,7 +334,7 @@ export default function PatientDashboard() {
             role="status"
             aria-live="polite"
             data-testid="telemetry-gap-banner"
-            className="mt-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center gap-2"
+            className="mt-3 px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center gap-2"
           >
             <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
             <span>
@@ -362,7 +345,7 @@ export default function PatientDashboard() {
 
         {/* Transient feedback notification */}
         {feedbackMessage && (
-          <div className={`mt-4 px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-between border ${
+          <div className={`mt-3 px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-between border ${
             feedbackMessage.type === 'error'
               ? 'bg-rose-50 text-rose-800 border-rose-200'
               : feedbackMessage.type === 'success'
@@ -377,7 +360,7 @@ export default function PatientDashboard() {
         )}
       </div>
 
-      {/* Conditionally Render Senior Care View or Clinical Telemetry View */}
+      {/* Conditionally Render Senior Care View or Visual-First Clinical View */}
       {viewMode === 'senior' ? (
         <SeniorGlucoseView
           reading={latestReading}
@@ -386,39 +369,59 @@ export default function PatientDashboard() {
         />
       ) : (
         <>
-          {/* 1. Clinical Metric Cards Display */}
+          {/* Row 1: Above-the-Fold 2-Column Visual Hero (Gauges Left + Live Chart Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
+            <div className="lg:col-span-4 flex flex-col gap-4">
+              <GlucoseArcGauge reading={latestReading} />
+              <TirDonutCard readings={readings} reading={latestReading} />
+            </div>
+
+            <div className="lg:col-span-8 flex">
+              <div className="w-full flex-1">
+                <GlucoseChart
+                  readings={readings}
+                  predictions={aiPrediction?.predictions || []}
+                  maxPoints={horizonHours >= 6 ? 288 : 60}
+                  horizonHours={horizonHours}
+                  onHorizonChange={handleHorizonChange}
+                  isLoadingHorizon={isLoadingHorizon}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Visual Connected 4-Node AI Trajectory Forecast Timeline */}
+          <AIPredictionCard prediction={aiPrediction} />
+
+          {/* Row 3: Compact Secondary Telemetry Strip */}
           <MetricCards
             reading={latestReading}
             readings={readings}
             persona={activePersona}
             isConnected={socketConnected}
           />
-
-          {/* 2. AI Predictive Early-Warning & Multi-Step Forecast Card (TASK-M4-FULL) */}
-          <AIPredictionCard prediction={aiPrediction} />
-
-          {/* 3. Interactive Real-Time Recharts Line Graph with AI Forecast Extension */}
-          <GlucoseChart
-            readings={readings}
-            predictions={aiPrediction?.predictions || []}
-            maxPoints={horizonHours >= 6 ? 288 : 60}
-            horizonHours={horizonHours}
-            onHorizonChange={handleHorizonChange}
-            isLoadingHorizon={isLoadingHorizon}
-          />
         </>
       )}
 
-      {/* Clinical Disclaimer Callout per ADR-007 */}
-      <div className="mt-8 bg-amber-50 rounded-2xl border border-amber-200 p-6 text-amber-900 text-xs leading-relaxed mb-6 shadow-2xs">
-        <h3 className="font-bold text-sm text-amber-950 mb-1 flex items-center gap-1.5">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>Non-Clinical Simulation Prototype Notice</span>
-        </h3>
-        <p>
+      {/* Row 4: Compact Collapsible Clinical Disclaimer Callout per ADR-007 */}
+      <details className="group mt-4 bg-amber-50/80 rounded-xl border border-amber-200 px-4 py-3 text-amber-900 text-xs shadow-2xs">
+        <summary className="flex items-center justify-between gap-2 cursor-pointer list-none select-none">
+          <span className="font-bold text-amber-950 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+            <span>Non-Clinical Simulation Prototype Notice</span>
+            <span className="font-normal text-amber-800 hidden sm:inline">
+              &mdash; Synthetic simulation telemetry for educational demonstration only.
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">
+            <span>Read Details</span>
+            <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </span>
+        </summary>
+        <p className="mt-2.5 pt-2.5 border-t border-amber-200/80 leading-relaxed">
           GlucoGuard is developed strictly as an educational and engineering simulation prototype. Readings displayed on this interface are synthetic simulation values generated for computational modeling and algorithmic demonstration. This software must not be used to direct medical care, administer insulin or pharmacological therapy, or replace licensed physician oversight.
         </p>
-      </div>
+      </details>
 
       {/* Real-time Emergency Alert Modal (Module M7) */}
       {activeEmergencyAlert && (

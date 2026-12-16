@@ -2,6 +2,13 @@ import React from 'react';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import PatientDashboard from '../src/app/page';
 import SimulatorPage from '../src/app/simulator/page';
+import AppShell from '../src/components/AppShell';
+import GlucoseArcGauge from '../src/components/GlucoseArcGauge';
+import TirDonutCard from '../src/components/TirDonutCard';
+
+jest.mock('next/navigation', () => ({
+  usePathname: () => '/'
+}));
 
 if (typeof global.ResizeObserver === 'undefined') {
   global.ResizeObserver = class ResizeObserver {
@@ -203,6 +210,67 @@ describe('PatientDashboard Component (Clinical View - Route Isolation)', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('telemetry-gap-banner')).not.toBeInTheDocument();
     });
+  });
+
+  it('renders visual-first GlucoseArcGauge and TirDonutCard SVG aids on Clinical View', async () => {
+    render(<PatientDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('glucose-arc-gauge')).toBeInTheDocument();
+      expect(screen.getByTestId('tir-donut-card')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('glucose-arc-gauge').querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByTestId('tir-donut-card').querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByText(/In Target \(70–180\)/i)).toBeInTheDocument();
+  });
+});
+
+describe('Visual-First AppShell & SVG Telemetry Widgets (TASK-UI-PHASE1)', () => {
+  it('renders grouped left sidebar navigation and interactive Safety Notice dialog in AppShell', async () => {
+    const { container } = render(
+      <AppShell>
+        <div>Dashboard Child</div>
+      </AppShell>
+    );
+
+    expect(screen.getAllByText('Monitoring').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('AI Planners').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Care & Safety').length).toBeGreaterThan(0);
+    expect(screen.getByText(/SIMULATION MODE/i)).toBeInTheDocument();
+
+    const safetyTrigger = screen.getByTestId('safety-notice-trigger');
+    fireEvent.click(safetyTrigger);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Simulation & Clinical Safety Boundary \(ADR-007\)/i)
+      ).toBeVisible();
+    });
+
+    const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+    expect(emojiRegex.test(container.innerHTML)).toBe(false);
+  });
+
+  it('renders GlucoseArcGauge and TirDonutCard accurately with live reading slices', () => {
+    const mockReadings = [
+      { glucose: 112, timestamp: '2026-12-16T05:00:00Z' },
+      { glucose: 64, timestamp: '2026-12-16T05:05:00Z' },
+      { glucose: 195, timestamp: '2026-12-16T05:10:00Z' },
+      { glucose: 130, timestamp: '2026-12-16T05:15:00Z' }
+    ];
+
+    render(
+      <>
+        <GlucoseArcGauge reading={{ glucose: 130, rateOfChange: 0.4, trendArrow: '↗', source: 'simulation' }} />
+        <TirDonutCard readings={mockReadings} reading={{ activeEvent: 'meal_spike' }} />
+      </>
+    );
+
+    expect(screen.getByText('130')).toBeInTheDocument();
+    expect(screen.getAllByText('50%').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('25%').length).toBe(2);
+    expect(screen.getByText(/MEAL SPIKE/i)).toBeInTheDocument();
   });
 });
 

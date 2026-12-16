@@ -148,15 +148,15 @@ export default function GlucoseChart({
   const hyperPercentage = totalPoints > 0 ? Math.round((hyperPoints / totalPoints) * 100) : 0;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-6">
+    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm h-full flex flex-col justify-between">
       {/* Header and TIR Summary bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
             Real-Time Continuous Glucose &amp; AI Forecast Stream
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Continuous stream with AI multi-step trajectory (+15m, +30m, +45m) and Target Zone (70–180 mg/dL).
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            Target Zone (70–180 mg/dL) with +15m, +30m, +45m AI Trajectory
           </p>
         </div>
 
@@ -221,7 +221,7 @@ export default function GlucoseChart({
       </div>
 
       {/* Recharts Container */}
-      <div className="w-full h-80 pt-2">
+      <div className="w-full h-72 sm:h-80 flex-1 min-h-[280px] pt-2">
         {chartData.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs">
             <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center mb-2 text-slate-500 font-mono text-base">
