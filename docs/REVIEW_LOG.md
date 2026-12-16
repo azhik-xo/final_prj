@@ -798,3 +798,63 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - `TASK-M8-01`, `TASK-M7-03-MAP`, and `TASK-M3-HORIZON` are formally **APPROVED**.
 
 ---
+
+### REV-013: Visual-First UI Overhaul Phase 1 — Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart
+- **TASK ID:** `TASK-UI-PHASE1`
+- **MODULE:** M3 (App Shell & Real-Time Patient Dashboard)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Left-sidebar App Shell (`AppShell.jsx`, `PrimaryNavLinks.jsx`, `layout.js`) grouping navigation into 3 structured categories (*Monitoring*, *AI Planners*, *Care & Safety*) with Lucide icons and `aria-current="page"`, plus responsive mobile `<dialog id="mobile-nav-drawer">` drawer
+- [x] Slim top utility header replacing thick stacked warning banner with compact `SIMULATION MODE • Non-Medical Prototype` pill, native `<dialog id="safety-notice-dialog">` for full ADR-007 boundaries, `<NavbarAuthStatus />`, and GitHub repo link
+- [x] Semi-circular SVG Radial Glucose Gauge (`GlucoseArcGauge.jsx`) scaling `[40, 400]` mg/dL across 4 clinical color bands with dynamic radial needle/marker, large tabular readout, trend velocity arrow, `"Interstitial Glucose"`, and `source: "simulation"`
+- [x] Interactive SVG Time-in-Range Donut Ring (`TirDonutCard.jsx`) with centered `% In Target`, 3-zone arc breakdown, inline 12-point trend sparkline, and `"Metabolic Status"` badge
+- [x] Above-the-fold 12-column Hero Split on `apps/web/src/app/page.js` promoting `<GlucoseChart />` directly alongside gauges
+- [x] Visual Connected 4-Node AI Forecast Track (`Now (Baseline)` -> `+15 Minutes` -> `+30 Minutes` -> `+45 Minutes`) with horizontal 95% CI range bars, single-line breach badge, compact `MAE:`/`RMSE:`/`Zero-Leakage` strip, and collapsible `Model Architecture` `<details>`
+- [x] Compact 4-card secondary telemetry strip (`MetricCards.jsx`) with battery progress bar and collapsible bottom `Non-Clinical Simulation Prototype Notice`
+- [x] Preserved Senior Care View (`SeniorGlucoseView.jsx`), Tamil/Tanglish TTS engine, and `/simulation` route isolation
+- [x] Zero Unicode emojis across all `apps/web/src` and `apps/api/src` files
+- [x] Automated tests & build passing across all stacks (`85` API + `64` Web Jest + `31` Pytest = `180/180` passing; `12/12` Next.js static routes built cleanly)
+
+**Files reviewed:**
+- `apps/web/src/components/AppShell.jsx`
+- `apps/web/src/components/PrimaryNavLinks.jsx`
+- `apps/web/src/components/GlucoseArcGauge.jsx`
+- `apps/web/src/components/TirDonutCard.jsx`
+- `apps/web/src/components/AIPredictionCard.jsx`
+- `apps/web/src/components/MetricCards.jsx`
+- `apps/web/src/components/GlucoseChart.jsx`
+- `apps/web/src/app/layout.js`
+- `apps/web/src/app/globals.css`
+- `apps/web/src/app/page.js`
+- `apps/web/tests/page.test.js`
+- `docs/DECISIONS.md` (`ADR-014`), `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/api test`: 85 passed, 0 failed across 28 suites.
+- `npm.cmd --prefix apps/web test`: 64 passed, 0 failed across 7 suites (`auth.test.js`, `clinical.test.js`, `diet.test.js`, `emergency.test.js`, `page.test.js`, `seniorView.test.js`, `workout.test.js`).
+- `services\ai-engine\.venv\Scripts\pytest.exe services\ai-engine\tests`: 31 passed, 0 failed in 4.98s.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes generated (`/` at 19 kB).
+- Zero-emoji scan (`apps/web/src`, `apps/api/src`): 0 Unicode emojis detected.
+
+**Findings:**
+- The SVG radial arc math (`180° -> 0°` sweep from `40` to `400` mg/dL with radial needle + glowing dot) and `<dialog>` fallbacks (checking `typeof HTMLDialogElement.prototype.showModal === 'function'`) behave cleanly both in live browsers and jsdom Jest tests.
+- Primary chart height (`min-h-[280px] flex-1`) ensures `<ResponsiveContainer>` never collapses inside the 8-column flex wrapper.
+
+**Security concerns:**
+- None. ADR-007 boundaries and RBAC role protections remain enforced cleanly.
+
+**Missing functionality:**
+- Phase 2 visual-first overhaul for secondary pages (`/diet`, `/workout`, `/emergency`, `/caregiver`, `/clinical`) remains scoped as a separate follow-up phase per user sequence.
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-UI-PHASE1` is formally **APPROVED**.
+
+**Next recommended task:**
+- `TASK-UI-PHASE2` (Phase 2 Visual-First Overhaul across Diet, Workout, Emergency, Caregiver, and Doctor AGP Portals)
+
+---
