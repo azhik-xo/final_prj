@@ -19,6 +19,7 @@ This document formalizes the key architectural, technical, and safety decisions 
 - [ADR-011: Emergency Detection, Multi-Stage Escalation Protocol & Simulated SOS Dispatch](#adr-011-emergency-detection-multi-stage-escalation-protocol--simulated-sos-dispatch)
 - [ADR-012: Multi-Role Clinical Oversight Architecture & Ambulatory Glucose Profile (AGP) Standard](#adr-012-multi-role-clinical-oversight-architecture--ambulatory-glucose-profile-agp-standard)
 - [ADR-013: Role-Based Access Control (RBAC), Interactive SOS Mapping & Multi-Horizon Telemetry](#adr-013-role-based-access-control-rbac-interactive-sos-mapping--multi-horizon-telemetry)
+- [ADR-014: Visual-First Clinical Design System, Left Sidebar Shell & SVG Data Visualization Aids](#adr-014-visual-first-clinical-design-system-left-sidebar-shell--svg-data-visualization-aids)
 
 ---
 
@@ -288,3 +289,28 @@ This document formalizes the key architectural, technical, and safety decisions 
 - **Trade-offs:**  
   *Pros:* Zero fragile external npm/billing dependencies, authentic HTTP `401`/`403` security enforcement, deterministic tests, smooth demo experience.  
   *Cons:* Demo Quick-Switch requires explicit academic disclaimer clarifying simulation role credentials.
+
+
+---
+
+### ADR-014: Visual-First Clinical Design System, Left Sidebar Shell & SVG Data Visualization Aids
+- **Status:** **APPROVED**
+- **Date:** 2026-12-16
+- **Context:**  
+  UX evaluation of the web portal highlighted excessive textual density and inverted visual hierarchy: stacked top disclaimer bars, crowded pill navbars, 4 prose-heavy `MetricCards`, and full-width ML architecture descriptions pushed the primary `<GlucoseChart />` below the fold and lacked intuitive visual aids (gauges, donut rings, timeline tracks).
+- **Decision:**  
+  Adopt a visual-first clinical SaaS design system across Phase 1 (`TASK-UI-PHASE1`) and Phase 2:
+  1. *Clean Left-Sidebar App Shell (`AppShell.jsx`, `layout.js`):*  
+     - Group navigation into 3 structured domains (*Monitoring*, *AI Planners*, *Clinical & Safety*) inside a fixed desktop sidebar / mobile drawer, removing horizontal pill congestion.
+     - Replace thick sticky top warning strips with a sleek top context header featuring a persistent `Simulation Mode • Non-Medical Prototype` badge paired with an interactive `(i)` Safety Notice dialog for full ADR-007 legal text.
+  2. *Above-the-Fold Hero Split on Patient Dashboard (`page.js`):*  
+     - Promote `<GlucoseChart />` directly into the top right 8-column hero panel alongside an immediate visual telemetry stack on the left 4 columns:
+       * `GlucoseArcGauge.jsx`: Semi-circular SVG arc gauge mapping `40–400` mg/dL clinical zones with dynamic needle indicator, giant glucose readout, and velocity pill.
+       * `TirDonutCard.jsx`: SVG Time-in-Range donut ring with centered `% In Target`, 3-zone arc breakdown (`Low`, `Target`, `High`), and inline trend sparkline.
+  3. *Visual AI Trajectory Track (`AIPredictionCard.jsx`):*  
+     - Present multi-horizon projections (`Now → +15m → +30m → +45m`) as a connected visual timeline with confidence-interval range bars, concise breach badge, and compact model telemetry pills (`MAE`, `RMSE`, `Zero-Leakage`) without dense multi-paragraph clutter.
+  4. *Backward Compatibility & Safety Preservation:*  
+     - Maintain zero emojis (Lucide icons + vector SVG charts only), preserve Senior Care View toggle & bilingual Tamil TTS, preserve route isolation from `/simulation`, and keep all test identifiers intact.
+- **Trade-offs:**  
+  *Pros:* Instant cognitive scan under 3 seconds, zero vertical scrolling required to view live trajectory + safety zone, preserves 100% ADR-007 compliance.  
+  *Cons:* Requires coordinated update of dashboard layout and unit tests verifying preserved accessibility labels.

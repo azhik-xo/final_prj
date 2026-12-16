@@ -57,6 +57,7 @@
 | **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **APPROVED** | Developer AI |
 | **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **APPROVED** | Developer AI |
 | **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **APPROVED** | Developer AI |
+| **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -505,6 +506,32 @@
      - Add `1H`, `3H`, `6H`, `24H` timeframe selector buttons inside `GlucoseChart` / Dashboard header (`data-testid="horizon-1h"`, etc.) triggering dynamic history fetches (`hours` + `backfill=true`) and recalculating TIR % across the selected horizon.
      - Add connection-gap / buffering banner when Socket.IO disconnects after having received telemetry ("Connection Interrupted — Buffering missed window; auto-resync on reconnect"), plus automatic missed-history resync upon Socket.IO reconnect.
   3. **Verification:** Add backend horizon/backfill assertions in `apps/api/tests/integration.test.js` and frontend timeframe + disconnect-banner tests in `apps/web/tests/page.test.js`.
+
+### `TASK-UI-PHASE1`: Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart
+- **Module:** M3 (App Shell & Real-Time Patient Dashboard)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-M3-HORIZON`
+- **Architectural Reference:** `ADR-007`, `ADR-008`, `ADR-014`
+- **Description:**  
+  Execute Phase 1 of the Visual Hierarchy & Data Visualization Overhaul to eliminate text overload and establish scannable visual-first medical UI:
+  1. **Clean Left-Sidebar App Shell (`apps/web/src/components/AppShell.jsx`, `PrimaryNavLinks.jsx`, `NavbarAuthStatus.jsx`, `apps/web/src/app/layout.js`):**
+     - Replace thick sticky top warning bar and cluttered horizontal 7-pill navbar with a clean responsive **Left Sidebar (`w-64`)** grouping navigation into 3 sections (*Monitoring*, *AI Planners*, *Clinical & Safety*) with Lucide icons and `aria-current="page"`, plus mobile slide-out drawer button (`Menu`/`X`).
+     - Slim top bar showing compact `"SIMULATION MODE • Non-Medical Prototype"` pill + interactive **Safety Notice `(i)`** popover/modal revealing full ADR-007 clinical boundaries, alongside `<NavbarAuthStatus />` and compact GitHub link.
+  2. **Visual Telemetry Gauges (`apps/web/src/components/GlucoseArcGauge.jsx`, `apps/web/src/components/TirDonutCard.jsx`, `apps/web/src/components/MetricCards.jsx`):**
+     - **`GlucoseArcGauge.jsx`:** Semi-circular SVG Arc Gauge (`40–400` mg/dL) with colored zone arcs (Red `<70`, Emerald `70–180`, Amber `181–250`, Rose `>250`), animated radial needle/marker, large tabular readout, trend velocity arrow, `"Interstitial Glucose"` label, and `"source: simulation"` tag.
+     - **`TirDonutCard.jsx`:** Interactive SVG Donut Ring displaying centered `% In Target`, 3-zone arc proportions (`Low`, `Target 70–180`, `High`), concise 3-item percentage legend, inline mini SVG sparkline of recent readings, and `"Metabolic Status"` badge.
+     - Refactor `MetricCards.jsx` into a compact, scannable secondary status strip (`Profile`, `Device / Battery`, `Live Sync Time`, `Active Event`) with minimal text bloat.
+  3. **Above-the-Fold Hero Layout (`apps/web/src/app/page.js`):**
+     - Compact 1-row Patient Header (title `<h1>Patient Continuous Glucose Monitor</h1>`, Persona badge, `Clinical View` / `Senior Care View` toggle, Socket status pill).
+     - Above-the-fold 2-column Visual Hero (`lg:grid-cols-12`): Left 4 columns stack `GlucoseArcGauge` + `TirDonutCard`; Right 8 columns immediately showcase `<GlucoseChart />` (with `1H / 3H / 6H / 24H` buttons) so live graph and gauges are visible immediately without scrolling!
+     - Visual Connected 4-Node Forecast Track in `AIPredictionCard.jsx` (`Now -> +15 Minutes -> +30 Minutes -> +45 Minutes`) with visual confidence range bars, single-line breach status pill, and compact `MAE:` / `Zero-Leakage` badges cleanly preserved.
+     - Compact collapsible `Non-Clinical Simulation Prototype Notice` strip at bottom of dashboard (concise summary visible + expandable full ADR-007 detail).
+     - Zero regressions in Senior Care View, Tamil/Tanglish TTS, or `/simulation` route isolation.
+  4. **Verification & Strict Rules:**
+     - Zero emojis across all files; exclusively Lucide React library icons and crisp SVG graphics.
+     - Consult `modern-web-guidance` before frontend changes (popover/disclosure, responsive sidebar/nav accessibility).
+     - Add unit tests in `apps/web/tests/page.test.js` verifying `GlucoseArcGauge`, `TirDonutCard`, sidebar/safety-notice popover or compact clinical notice, and preserved assertions; ensure all Jest (`apps/web`), Node (`apps/api`), Pytest (`services/ai-engine`), and `next build` pass cleanly.
 
 ### `TASK-M4-FULL`: AI Intelligence Engine: Trend Analytics, Short-Term Forecasting (15/30/45m) & Anomaly Detection
 - **Module:** M4 (AI Intelligence Engine)
