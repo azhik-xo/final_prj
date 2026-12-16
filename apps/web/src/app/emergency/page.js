@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Siren,
@@ -25,37 +25,61 @@ import {
   MapPin as MapPinIcon
 } from 'lucide-react';
 import SimulatedSosMap from '../../components/SimulatedSosMap';
+import {
+  ACTIVE_PATIENT_STORAGE_KEY,
+  PATIENT_CHANGED_EVENT,
+  DEFAULT_ACTIVE_PATIENT_ID,
+  FALLBACK_PATIENTS,
+  getPatientMeta,
+  getSavedActivePatientId
+} from '../../lib/patientContext';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-const EMERGENCY_CONTACTS = [
-  {
-    role: 'Primary Caregiver',
-    name: 'Jane Doe (Spouse)',
-    phone: '+1 (555) 019-2834',
-    relationship: 'Family Member',
-    channel: 'SMS & Critical Push Notification',
-    status: 'Verified & Active'
-  },
-  {
-    role: 'Attending Endocrinologist',
-    name: 'Dr. Robert Vance, MD',
-    phone: '+1 (555) 019-5821',
-    relationship: 'Healthcare Provider',
-    channel: 'Clinical Portal Escalation',
-    status: 'On Call'
-  },
-  {
-    role: 'Simulated EMS Emergency Dispatch',
-    name: 'Metro EMS Ambulance Services',
-    phone: 'Simulated 911 / 112 Gateway',
-    relationship: 'Emergency Medical Dispatcher',
-    channel: 'Simulated Telemetry Bridge (Unit AMB-108)',
-    status: 'Simulation Only'
-  }
-];
+function buildEmergencyContacts(patientMeta) {
+  const isDefaultVp03 = patientMeta.id === 'VP-03';
+  const cgName = isDefaultVp03
+    ? 'Jane Doe (Spouse)'
+    : patientMeta.caregiver?.caregiverName
+    ? `${patientMeta.caregiver.caregiverName}${patientMeta.caregiver.relation ? ` (${patientMeta.caregiver.relation})` : ''}`
+    : 'Primary Caregiver';
+  const cgPhone = isDefaultVp03
+    ? '+1 (555) 019-2834'
+    : patientMeta.caregiver?.phone || '+1 (555) 019-2834';
+  const doctorName = isDefaultVp03
+    ? 'Dr. Robert Vance, MD'
+    : patientMeta.caregiver?.assignedDoctor || 'Dr. Evelyn Reed, MD';
+
+  return [
+    {
+      role: 'Primary Caregiver',
+      name: cgName,
+      phone: cgPhone,
+      relationship: patientMeta.caregiver?.relation || 'Family Member',
+      channel: 'SMS & Critical Push Notification',
+      status: 'Verified & Active'
+    },
+    {
+      role: 'Attending Endocrinologist',
+      name: doctorName,
+      phone: '+1 (555) 019-5821',
+      relationship: 'Healthcare Provider',
+      channel: 'Clinical Portal Escalation',
+      status: 'On Call'
+    },
+    {
+      role: 'Simulated EMS Emergency Dispatch',
+      name: 'Metro EMS Ambulance Services',
+      phone: 'Simulated 911 / 112 Gateway',
+      relationship: 'Emergency Medical Dispatcher',
+      channel: 'Simulated Telemetry Bridge (Unit AMB-108)',
+      status: 'Simulation Only'
+    }
+  ];
+}
 
 export default function EmergencyHubPage() {
+  const [activePersonaId, setActivePersonaId] = useState(DEFAULT_ACTIVE_PATIENT_ID);
   const [activeAlert, setActiveAlert] = useState(null);
   const [history, setHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -64,10 +88,54 @@ export default function EmergencyHubPage() {
   const [simulatedEta, setSimulatedEta] = useState(8);
   const [previewDispatchMap, setPreviewDispatchMap] = useState(false);
 
-  // Fetch active alert & history
+  const activePatient = useMemo(
+    () => getPatientMeta(activePersonaId, FALLBACK_PATIENTS),
+    [activePersonaId]
+  );
+  const emergencyContacts = useMemo(
+    () => buildEmergencyContacts(activePatient),
+    [activePatient]
+  );
+
+  useEffect(() => {
+    const saved = getSavedActivePatientId();
+    if (saved) setActivePersonaId(saved);
+
+    let isMounted = true;
+    fetch(`${API_BASE}/api/v1/simulator/status`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((sData) => {
+        if (isMounted && sData?.data?.personaId) {
+          setActivePersonaId(sData.data.personaId);
+        }
+      })
+      .catch(() => {});
+
+    const onStorage = (e) => {
+      if (e.key === ACTIVE_PATIENT_STORAGE_KEY && e.newValue) {
+        setActivePersonaId(e.newValue);
+      }
+    };
+    const onSwitch = (e) => {
+      if (e?.detail?.personaId) {
+        setActivePersonaId(e.detail.personaId);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(PATIENT_CHANGED_EVENT, onSwitch);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(PATIENT_CHANGED_EVENT, onSwitch);
+    };
+  }, []);
+
+  // Fetch active alert & history scoped to active patient
   const fetchEmergencyData = useCallback(async () => {
     try {
-      const activeRes = await fetch(`${API_BASE}/api/v1/alerts/active?userId=usr_patient_03`);
+      const activeRes = await fetch(
+        `${API_BASE}/api/v1/alerts/active?userId=${encodeURIComponent(activePatient.userId)}`
+      );
       if (activeRes.ok) {
         const activeJson = await activeRes.json();
         if (activeJson.hasActiveAlert && activeJson.data) {
@@ -84,7 +152,9 @@ export default function EmergencyHubPage() {
     }
 
     try {
-      const histRes = await fetch(`${API_BASE}/api/v1/alerts/history?userId=usr_patient_03`);
+      const histRes = await fetch(
+        `${API_BASE}/api/v1/alerts/history?userId=${encodeURIComponent(activePatient.userId)}`
+      );
       if (histRes.ok) {
         const histJson = await histRes.json();
         if (histJson.data && Array.isArray(histJson.data)) {
@@ -94,7 +164,7 @@ export default function EmergencyHubPage() {
     } catch {
       // Fallback
     }
-  }, []);
+  }, [activePatient.userId]);
 
   useEffect(() => {
     fetchEmergencyData();
@@ -224,7 +294,7 @@ export default function EmergencyHubPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 'usr_patient_03',
+          userId: activePatient.userId,
           glucose,
           rateOfChange
         })
@@ -281,6 +351,10 @@ export default function EmergencyHubPage() {
               </span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
                 source: simulation
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                <User className="w-3 h-3" />
+                {activePatient.id} &bull; {activePatient.patientName}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -677,7 +751,7 @@ export default function EmergencyHubPage() {
             </div>
 
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-              {EMERGENCY_CONTACTS.map((contact, idx) => (
+              {emergencyContacts.map((contact, idx) => (
                 <div key={idx} className="p-4 bg-white hover:bg-slate-50/50 transition-colors flex items-start justify-between gap-4">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">

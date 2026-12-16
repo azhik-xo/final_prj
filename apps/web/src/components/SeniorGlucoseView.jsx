@@ -445,11 +445,19 @@ export default function SeniorGlucoseView({ reading, prediction, persona }) {
     };
   }, []);
 
+  const caregiverName = persona?.caregiver?.caregiverName || 'Sarah';
+  const caregiverRelation = persona?.caregiver?.relation || 'Daughter';
+  const caregiverPhone = persona?.caregiver?.phone || '+91 98765 43210';
+  const caregiverDisplay = caregiverName.includes('(')
+    ? caregiverName
+    : `${caregiverName} (${caregiverRelation})`;
+  const caregiverShortName = caregiverName.split('(')[0].trim();
+
   // Handle caregiver call simulation
   const handleSimulateCall = () => {
-    setCallStatus('Connecting call to Sarah (Daughter)...');
+    setCallStatus(`Connecting call to ${caregiverDisplay}...`);
     setTimeout(() => {
-      setCallStatus('Simulated Call Connected: Sarah has been alerted of your sugar reading.');
+      setCallStatus(`Simulated Call Connected: ${caregiverShortName} has been alerted of your sugar reading.`);
       setTimeout(() => setCallStatus(null), 5000);
     }, 1500);
   };
@@ -474,7 +482,7 @@ export default function SeniorGlucoseView({ reading, prediction, persona }) {
                 <span className="text-xs text-slate-400 font-mono">ADR-008</span>
               </div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-1">
-                Easy-Read Sugar Monitor for {persona?.name ? persona.name.split('(')[0].trim() : 'Patient'}
+                Easy-Read Sugar Monitor for {persona?.patientName || (persona?.name ? persona.name.split('(')[0].trim() : 'Patient')}
               </h2>
             </div>
           </div>
@@ -739,10 +747,10 @@ export default function SeniorGlucoseView({ reading, prediction, persona }) {
                 Family &amp; Caregiver Support
               </span>
               <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
-                Primary Contact: Sarah (Daughter)
+                Primary Contact: {caregiverDisplay}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Phone: <strong className="text-slate-900 font-mono">+91 98765 43210</strong> · Available 24/7
+                Phone: <strong className="text-slate-900 font-mono">{caregiverPhone}</strong> · Available 24/7
               </p>
             </div>
           </div>
@@ -755,7 +763,7 @@ export default function SeniorGlucoseView({ reading, prediction, persona }) {
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition-all"
             >
               <Phone className="w-4 h-4 fill-current" />
-              <span>Call Sarah for Help</span>
+              <span>Call {caregiverShortName} for Help</span>
             </button>
             <span className="text-[11px] text-slate-400">
               Simulated Caregiver Assistance

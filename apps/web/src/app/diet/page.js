@@ -31,8 +31,17 @@ import {
   Sandwich,
   CupSoda,
   PieChart,
-  ChevronDown
+  ChevronDown,
+  User
 } from 'lucide-react';
+import {
+  ACTIVE_PATIENT_STORAGE_KEY,
+  PATIENT_CHANGED_EVENT,
+  DEFAULT_ACTIVE_PATIENT_ID,
+  FALLBACK_PATIENTS,
+  getPatientMeta,
+  getSavedActivePatientId
+} from '../../lib/patientContext';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -259,6 +268,51 @@ export default function DietPlannerPage() {
     'Hydrate consistently with water instead of sweetened drinks.'
   ]);
 
+  // Active Patient Context Sync
+  const [activePersonaId, setActivePersonaId] = useState(DEFAULT_ACTIVE_PATIENT_ID);
+  const [patientGlucose, setPatientGlucose] = useState(110);
+  const activePatient = useMemo(
+    () => getPatientMeta(activePersonaId, FALLBACK_PATIENTS),
+    [activePersonaId]
+  );
+
+  useEffect(() => {
+    const saved = getSavedActivePatientId();
+    if (saved) setActivePersonaId(saved);
+
+    let isMounted = true;
+    fetch(`${API_BASE}/api/v1/simulator/status`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((sData) => {
+        if (!isMounted || !sData?.data) return;
+        if (sData.data.personaId) {
+          setActivePersonaId(sData.data.personaId);
+        }
+        if (sData.data.latestReading?.glucose) {
+          setPatientGlucose(Number(sData.data.latestReading.glucose));
+        }
+      })
+      .catch(() => {});
+
+    const onStorage = (e) => {
+      if (e.key === ACTIVE_PATIENT_STORAGE_KEY && e.newValue) {
+        setActivePersonaId(e.newValue);
+      }
+    };
+    const onSwitch = (e) => {
+      if (e?.detail?.personaId) {
+        setActivePersonaId(e.detail.personaId);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(PATIENT_CHANGED_EVENT, onSwitch);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(PATIENT_CHANGED_EVENT, onSwitch);
+    };
+  }, []);
+
   // UI Feedback & States
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
@@ -266,12 +320,12 @@ export default function DietPlannerPage() {
 
   // Real-Time Local AI Excursion Prediction
   const localPrediction = useMemo(() => {
-    return calculateLocalExcursion(carbs, protein, fat, fiber, glycemicIndex, 110);
-  }, [carbs, protein, fat, fiber, glycemicIndex]);
+    return calculateLocalExcursion(carbs, protein, fat, fiber, glycemicIndex, patientGlucose || activePatient.baseline || 110);
+  }, [carbs, protein, fat, fiber, glycemicIndex, patientGlucose, activePatient.baseline]);
 
   const fetchData = useCallback(async () => {
     try {
-      const mealsRes = await fetch(`${API_BASE}/api/v1/diet/meals?userId=usr_patient_03`);
+      const mealsRes = await fetch(`${API_BASE}/api/v1/diet/meals?userId=${encodeURIComponent(activePatient.userId)}`);
       if (mealsRes.ok) {
         const mealsJson = await mealsRes.json();
         if (mealsJson.data && Array.isArray(mealsJson.data)) {
@@ -311,7 +365,7 @@ export default function DietPlannerPage() {
     } catch {
       // Retain defaults
     }
-  }, []);
+  }, [activePatient.userId]);
 
   useEffect(() => {
     fetchData();
@@ -344,7 +398,7 @@ export default function DietPlannerPage() {
     setStatusMessage(null);
 
     const payload = {
-      userId: 'usr_patient_03',
+      userId: activePatient.userId,
       name: mealName.trim(),
       mealType,
       carbs: Number(carbs),
@@ -492,6 +546,10 @@ export default function DietPlannerPage() {
               </span>
               <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
                 source: simulation
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                <User className="w-3 h-3" aria-hidden="true" />
+                {activePatient.id} &bull; {activePatient.patientName}
               </span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">

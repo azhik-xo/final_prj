@@ -17,9 +17,14 @@ const { broadcastReading, broadcastStatus, broadcastEvent } = require('../socket
 class SimulatorService {
   constructor() {
     this.engine = new SimulatorEngine();
+    this.selectedPersonaId = 'VP-03';
+    this.latestReadingsByPersona = new Map();
+    this.recentReadingsByPersona = new Map();
 
     // Wire readings to real-time WebSockets & MongoDB persistence
     this.engine.on('reading', async (reading) => {
+      this.recordReading(reading);
+
       // 1. Broadcast over WebSockets immediately
       try {
         broadcastReading(reading);
@@ -38,9 +43,9 @@ class SimulatorService {
     });
 
     // Wire status changes
-    this.engine.on('statusChange', (status) => {
+    this.engine.on('statusChange', () => {
       try {
-        broadcastStatus(status);
+        broadcastStatus(this.getStatus());
       } catch (err) {
         console.error('[Simulator Service] Status broadcast error:', err.message);
       }
@@ -56,6 +61,38 @@ class SimulatorService {
     });
   }
 
+  _resolvePersonaIdFromReading(reading) {
+    if (!reading) return this.selectedPersonaId;
+    if (reading.personaId) return reading.personaId.toUpperCase();
+    const match = getAllPersonas().find(
+      (p) =>
+        p.deviceId === reading.deviceId ||
+        p.userId === reading.userId ||
+        p.name === reading.persona ||
+        p.id === reading.persona
+    );
+    return match ? match.id : null;
+  }
+
+  recordReading(reading) {
+    const pid = this._resolvePersonaIdFromReading(reading);
+    if (!pid) return;
+
+    const enriched = {
+      ...reading,
+      personaId: reading.personaId || pid,
+      source: reading.source || 'simulation'
+    };
+
+    this.latestReadingsByPersona.set(pid, enriched);
+    const list = this.recentReadingsByPersona.get(pid) || [];
+    list.push(enriched);
+    if (list.length > 120) {
+      list.splice(0, list.length - 120);
+    }
+    this.recentReadingsByPersona.set(pid, list);
+  }
+
   getEngine() {
     return this.engine;
   }
@@ -69,15 +106,94 @@ class SimulatorService {
   }
 
   getStatus() {
-    return this.engine.getStatus();
+    const engineStatus = this.engine.getStatus();
+    const activeId = this.engine.isRunning
+      ? engineStatus.personaId || this.selectedPersonaId || 'VP-03'
+      : this.selectedPersonaId || engineStatus.personaId || 'VP-03';
+    let selectedPatient;
+    try {
+      selectedPatient = getPersona(activeId);
+    } catch {
+      selectedPatient = getPersona('VP-03');
+    }
+
+    return {
+      ...engineStatus,
+      personaId: selectedPatient.id,
+      personaName: selectedPatient.name,
+      patientName: selectedPatient.patientName,
+      condition: selectedPatient.condition || selectedPatient.name,
+      age: selectedPatient.age,
+      userId: selectedPatient.userId,
+      deviceId: selectedPatient.deviceId,
+      selectedPatient,
+      latestReading: this.getLatestReading(selectedPatient.id)
+    };
   }
 
-  getLatestReading() {
-    return this.engine.getLatestReading();
+  getLatestReading(personaId = null) {
+    const targetId = personaId || this.selectedPersonaId || 'VP-03';
+    if (this.latestReadingsByPersona.has(targetId)) {
+      return { ...this.latestReadingsByPersona.get(targetId) };
+    }
+    const engineLatest = this.engine.getLatestReading();
+    if (engineLatest && this._resolvePersonaIdFromReading(engineLatest) === targetId) {
+      return engineLatest;
+    }
+    return null;
+  }
+
+  getRecentReadingsForPersona(personaId = 'VP-03') {
+    const list = this.recentReadingsByPersona.get(personaId) || [];
+    return list.map((r) => ({ ...r }));
+  }
+
+  getAllLatestReadings() {
+    const snapshot = new Map();
+    for (const [k, v] of this.latestReadingsByPersona.entries()) {
+      snapshot.set(k, { ...v });
+    }
+    return snapshot;
+  }
+
+  selectPatient(personaId) {
+    const persona = getPersona(personaId);
+    this.selectedPersonaId = persona.id;
+
+    if (this.engine.isRunning) {
+      const wasPaused = this.engine.isPaused;
+      const intervalMs = this.engine.intervalMs;
+      const simulatedMinutesPerTick = this.engine.simulatedMinutesPerTick;
+      const cached = this.latestReadingsByPersona.get(persona.id);
+
+      this.engine.start(persona.id, {
+        intervalMs,
+        simulatedMinutesPerTick,
+        initialGlucose: cached ? cached.glucose : undefined
+      });
+
+      if (wasPaused) {
+        this.engine.pause();
+      }
+    } else {
+      this.engine.persona = persona;
+      try {
+        broadcastStatus(this.getStatus());
+      } catch (err) {
+        console.error('[Simulator Service] Status broadcast error:', err.message);
+      }
+    }
+
+    return {
+      status: this.getStatus(),
+      selectedPatient: persona
+    };
   }
 
   start(personaId = DEFAULT_PERSONA_ID, options = {}) {
-    const firstReading = this.engine.start(personaId, options);
+    const persona = getPersona(personaId);
+    this.selectedPersonaId = persona.id;
+    const firstReading = this.engine.start(persona.id, options);
     return {
       status: this.getStatus(),
       firstReading
@@ -90,7 +206,7 @@ class SimulatorService {
 
   pause() {
     this.engine.pause();
-    return this.engine.getStatus();
+    return this.getStatus();
   }
 
   pauseSimulator() {
@@ -99,7 +215,7 @@ class SimulatorService {
 
   resume() {
     this.engine.resume();
-    return this.engine.getStatus();
+    return this.getStatus();
   }
 
   resumeSimulator() {
@@ -108,7 +224,7 @@ class SimulatorService {
 
   stop() {
     this.engine.stop();
-    return this.engine.getStatus();
+    return this.getStatus();
   }
 
   stopSimulator() {
@@ -121,7 +237,7 @@ class SimulatorService {
 
   setSpeed(intervalMs) {
     this.engine.setSpeed(intervalMs);
-    return this.engine.getStatus();
+    return this.getStatus();
   }
 }
 

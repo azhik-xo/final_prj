@@ -18,7 +18,16 @@ const glucoseReadingSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    personaId: {
+      type: String,
+      trim: true,
+      index: true
+    },
     persona: {
+      type: String,
+      trim: true
+    },
+    patientName: {
       type: String,
       trim: true
     },
@@ -78,6 +87,7 @@ const glucoseReadingSchema = new mongoose.Schema(
 // Compound indexes for performant historical queries and time-series aggregation
 glucoseReadingSchema.index({ deviceId: 1, timestamp: -1 });
 glucoseReadingSchema.index({ userId: 1, timestamp: -1 });
+glucoseReadingSchema.index({ personaId: 1, timestamp: -1 });
 
 glucoseReadingSchema.statics.getRecentHistory = async function (deviceId = null, limit = 50) {
   const query = deviceId ? { deviceId } : {};

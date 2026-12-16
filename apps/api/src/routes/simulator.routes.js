@@ -4,6 +4,7 @@
  * RESTful interface for controlling the Virtual CGM Simulator from web UI:
  * - GET /api/v1/simulator/status
  * - GET /api/v1/simulator/personas
+ * - POST /api/v1/simulator/select-patient
  * - POST /api/v1/simulator/start
  * - POST /api/v1/simulator/pause
  * - POST /api/v1/simulator/resume
@@ -38,6 +39,37 @@ router.get('/personas', (req, res) => {
     data: personas,
     source: 'simulation'
   });
+});
+
+// POST /api/v1/simulator/select-patient
+router.post('/select-patient', (req, res) => {
+  try {
+    const { personaId } = req.body || {};
+    if (!personaId || typeof personaId !== 'string') {
+      return res.status(400).json({
+        status: 'error',
+        success: false,
+        error: 'personaId is required (e.g. VP-01 through VP-06)',
+        source: 'simulation'
+      });
+    }
+
+    const result = simulatorService.selectPatient(personaId);
+    return res.status(200).json({
+      status: 'ok',
+      success: true,
+      message: `Selected active patient ${result.selectedPatient.id} (${result.selectedPatient.patientName})`,
+      data: result,
+      source: 'simulation'
+    });
+  } catch (error) {
+    return res.status(400).json({
+      status: 'error',
+      success: false,
+      error: error.message,
+      source: 'simulation'
+    });
+  }
 });
 
 // POST /api/v1/simulator/start

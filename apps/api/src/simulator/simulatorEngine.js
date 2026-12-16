@@ -79,7 +79,9 @@ class SimulatorEngine extends EventEmitter {
     this.emit('statusChange', {
       isRunning: true,
       isPaused: false,
+      personaId: this.persona.id,
       persona: this.persona.name,
+      patientName: this.persona.patientName,
       intervalMs: this.intervalMs
     });
 
@@ -130,6 +132,8 @@ class SimulatorEngine extends EventEmitter {
     const reading = {
       deviceId: this.persona.deviceId,
       userId: this.persona.userId,
+      personaId: this.persona.id,
+      patientName: this.persona.patientName,
       persona: this.persona.name,
       glucose: modelOutput.glucose,
       unit: 'mg/dL',
@@ -160,7 +164,9 @@ class SimulatorEngine extends EventEmitter {
     this.emit('statusChange', {
       isRunning: this.isRunning,
       isPaused: this.isPaused,
-      persona: this.persona ? this.persona.name : null
+      personaId: this.persona ? this.persona.id : null,
+      persona: this.persona ? this.persona.name : null,
+      patientName: this.persona ? this.persona.patientName : null
     });
   }
 
@@ -176,7 +182,9 @@ class SimulatorEngine extends EventEmitter {
     this.emit('statusChange', {
       isRunning: this.isRunning,
       isPaused: this.isPaused,
-      persona: this.persona ? this.persona.name : null
+      personaId: this.persona ? this.persona.id : null,
+      persona: this.persona ? this.persona.name : null,
+      patientName: this.persona ? this.persona.patientName : null
     });
   }
 
@@ -192,7 +200,9 @@ class SimulatorEngine extends EventEmitter {
     this.emit('statusChange', {
       isRunning: false,
       isPaused: false,
-      persona: this.persona ? this.persona.name : null
+      personaId: this.persona ? this.persona.id : null,
+      persona: this.persona ? this.persona.name : null,
+      patientName: this.persona ? this.persona.patientName : null
     });
   }
 
@@ -264,6 +274,11 @@ class SimulatorEngine extends EventEmitter {
       simulatedMinutesPerTick: this.simulatedMinutesPerTick,
       personaId: this.persona ? this.persona.id : null,
       personaName: this.persona ? this.persona.name : null,
+      patientName: this.persona ? this.persona.patientName : null,
+      condition: this.persona ? this.persona.condition : null,
+      age: this.persona ? this.persona.age : null,
+      userId: this.persona ? this.persona.userId : null,
+      deviceId: this.persona ? this.persona.deviceId : null,
       activeEvent: this.eventInjector.getActiveEvent(),
       batteryLevel: Math.round(this.batteryLevel),
       tickCount: this.tickCount

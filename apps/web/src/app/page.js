@@ -19,13 +19,23 @@ import GlucoseChart from '../components/GlucoseChart';
 import AIPredictionCard from '../components/AIPredictionCard';
 import SeniorGlucoseView from '../components/SeniorGlucoseView';
 import EmergencyAlertModal from '../components/EmergencyAlertModal';
+import {
+  ACTIVE_PATIENT_STORAGE_KEY,
+  PATIENT_CHANGED_EVENT,
+  DEFAULT_ACTIVE_PATIENT_ID,
+  FALLBACK_PATIENTS,
+  getPatientMeta,
+  getSavedActivePatientId,
+  persistActivePatient,
+  payloadMatchesPatient
+} from '../lib/patientContext';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
 
 export default function PatientDashboard() {
-  const [personas, setPersonas] = useState([]);
-  const [selectedPersonaId, setSelectedPersonaId] = useState('VP-03');
+  const [personas, setPersonas] = useState(FALLBACK_PATIENTS);
+  const [selectedPersonaId, setSelectedPersonaId] = useState(DEFAULT_ACTIVE_PATIENT_ID);
   const [status, setStatus] = useState({ isRunning: false, isPaused: false });
   const [readings, setReadings] = useState([]);
   const [latestReading, setLatestReading] = useState(null);
@@ -42,7 +52,8 @@ export default function PatientDashboard() {
   const hasReceivedTelemetryRef = useRef(false);
   const wasInterruptedRef = useRef(false);
   const horizonRef = useRef(1);
-  const personaRef = useRef('VP-03');
+  const personaRef = useRef(DEFAULT_ACTIVE_PATIENT_ID);
+  const personasRef = useRef(FALLBACK_PATIENTS);
 
   // Restore saved view mode preference from localStorage
   useEffect(() => {
@@ -73,12 +84,13 @@ export default function PatientDashboard() {
   const fetchHorizonHistory = useCallback(async (hours, personaId) => {
     setIsLoadingHorizon(true);
     try {
-      const targetPersona = personaId || personaRef.current || 'VP-03';
+      const targetPersona = personaId || personaRef.current || DEFAULT_ACTIVE_PATIENT_ID;
       const hRes = await fetch(
         `${API_BASE}/api/v1/cgm/history?hours=${hours}&backfill=true&personaId=${encodeURIComponent(targetPersona)}`
       );
       if (hRes.ok) {
         const hData = await hRes.json();
+        if (personaRef.current !== targetPersona) return;
         if (hData.data && Array.isArray(hData.data) && hData.data.length > 0) {
           setReadings(hData.data);
           setLatestReading((prev) => prev || hData.data[hData.data.length - 1]);
@@ -91,6 +103,86 @@ export default function PatientDashboard() {
       setIsLoadingHorizon(false);
     }
   }, []);
+
+  // Load isolated telemetry, AI forecast, and active alert for a single active patient
+  const loadPatientTelemetry = useCallback(async (targetPersonaId, hours = 1) => {
+    const activeMeta = getPatientMeta(targetPersonaId, personasRef.current);
+    try {
+      const [hRes, predRes, alertRes] = await Promise.all([
+        fetch(
+          `${API_BASE}/api/v1/cgm/history?hours=${hours}&backfill=true&personaId=${encodeURIComponent(targetPersonaId)}`
+        ),
+        fetch(
+          `${API_BASE}/api/v1/cgm/prediction?personaId=${encodeURIComponent(targetPersonaId)}`
+        ),
+        fetch(
+          `${API_BASE}/api/v1/alerts/active?userId=${encodeURIComponent(activeMeta.userId)}`
+        )
+      ]);
+
+      if (personaRef.current !== targetPersonaId) return;
+
+      if (hRes.ok) {
+        const hData = await hRes.json();
+        if (personaRef.current !== targetPersonaId) return;
+        if (hData.data && Array.isArray(hData.data) && hData.data.length > 0) {
+          setReadings(hData.data);
+          setLatestReading(hData.data[hData.data.length - 1]);
+          hasReceivedTelemetryRef.current = true;
+        }
+      }
+
+      if (predRes.ok) {
+        const predData = await predRes.json();
+        if (personaRef.current !== targetPersonaId) return;
+        if (predData.data) {
+          setAiPrediction(predData.data);
+        }
+      }
+
+      if (alertRes.ok) {
+        const alertData = await alertRes.json();
+        if (personaRef.current !== targetPersonaId) return;
+        if (alertData.hasActiveAlert && alertData.data) {
+          setActiveEmergencyAlert(alertData.data);
+        } else {
+          setActiveEmergencyAlert(null);
+        }
+      }
+    } catch (err) {
+      console.warn('[Dashboard] Patient telemetry hydration deferred:', err.message);
+    }
+  }, []);
+
+  // Atomic patient switch: purge stale readings/predictions/alerts and hydrate only target patient
+  const switchToPatient = useCallback(
+    (nextPersonaId, { persist = false, feedback = true } = {}) => {
+      if (!nextPersonaId || nextPersonaId === personaRef.current) return;
+      const nextMeta = getPatientMeta(nextPersonaId, personasRef.current);
+
+      personaRef.current = nextPersonaId;
+      setSelectedPersonaId(nextPersonaId);
+      setReadings([]);
+      setLatestReading(null);
+      setAiPrediction(null);
+      setActiveEmergencyAlert(null);
+      hasReceivedTelemetryRef.current = false;
+
+      if (persist) {
+        persistActivePatient(nextPersonaId, nextMeta);
+      }
+
+      loadPatientTelemetry(nextPersonaId, horizonRef.current);
+
+      if (feedback) {
+        showFeedback(
+          `Now monitoring ${nextMeta.patientName || nextMeta.name} (${nextPersonaId}).`,
+          'info'
+        );
+      }
+    },
+    [loadPatientTelemetry, showFeedback]
+  );
 
   const handleHorizonChange = useCallback(
     (hours) => {
@@ -105,62 +197,54 @@ export default function PatientDashboard() {
   useEffect(() => {
     let isMounted = true;
     async function loadInitialData() {
+      const savedId = getSavedActivePatientId();
+      let resolvedPersonaId = savedId || DEFAULT_ACTIVE_PATIENT_ID;
+      personaRef.current = resolvedPersonaId;
+      setSelectedPersonaId(resolvedPersonaId);
+
       try {
         // 1. Fetch personas
+        let loadedPersonas = FALLBACK_PATIENTS;
         const pRes = await fetch(`${API_BASE}/api/v1/simulator/personas`);
         if (pRes.ok) {
           const pData = await pRes.json();
           if (isMounted && pData.data && pData.data.length > 0) {
+            loadedPersonas = pData.data;
+            personasRef.current = pData.data;
             setPersonas(pData.data);
           }
         }
 
-        // 2. Fetch current status
+        // 2. Fetch current simulator status (authoritative active patient)
         const sRes = await fetch(`${API_BASE}/api/v1/simulator/status`);
         if (sRes.ok) {
           const sData = await sRes.json();
           if (isMounted && sData.data) {
             setStatus(sData.data);
             if (sData.data.personaId) {
-              setSelectedPersonaId(sData.data.personaId);
-              personaRef.current = sData.data.personaId;
+              resolvedPersonaId = sData.data.personaId;
+              setSelectedPersonaId(resolvedPersonaId);
+              personaRef.current = resolvedPersonaId;
+              try {
+                localStorage.setItem(ACTIVE_PATIENT_STORAGE_KEY, resolvedPersonaId);
+              } catch {
+                // Ignore storage restriction
+              }
             }
-            if (sData.data.latestReading) {
+            const activeMeta = getPatientMeta(resolvedPersonaId, loadedPersonas);
+            if (
+              sData.data.latestReading &&
+              payloadMatchesPatient(sData.data.latestReading, activeMeta)
+            ) {
               setLatestReading(sData.data.latestReading);
               hasReceivedTelemetryRef.current = true;
             }
           }
         }
 
-        // 3. Fetch recent history for initial chart hydration
-        const hRes = await fetch(
-          `${API_BASE}/api/v1/cgm/history?hours=1&backfill=true&personaId=${encodeURIComponent(personaRef.current)}`
-        );
-        if (hRes.ok) {
-          const hData = await hRes.json();
-          if (isMounted && hData.data && hData.data.length > 0) {
-            setReadings(hData.data);
-            setLatestReading(hData.data[hData.data.length - 1]);
-            hasReceivedTelemetryRef.current = true;
-          }
-        }
-
-        // 4. Fetch initial AI prediction
-        const predRes = await fetch(`${API_BASE}/api/v1/cgm/prediction`);
-        if (predRes.ok) {
-          const predData = await predRes.json();
-          if (isMounted && predData.data) {
-            setAiPrediction(predData.data);
-          }
-        }
-
-        // 5. Fetch active emergency alert if present
-        const alertRes = await fetch(`${API_BASE}/api/v1/alerts/active?userId=usr_patient_03`);
-        if (alertRes.ok) {
-          const alertData = await alertRes.json();
-          if (isMounted && alertData.hasActiveAlert && alertData.data) {
-            setActiveEmergencyAlert(alertData.data);
-          }
+        // 3. Hydrate scoped history, prediction, and active emergency alert
+        if (isMounted) {
+          await loadPatientTelemetry(resolvedPersonaId, horizonRef.current);
         }
       } catch (err) {
         console.warn('[Dashboard] API Gateway connection deferred:', err.message);
@@ -171,7 +255,28 @@ export default function PatientDashboard() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadPatientTelemetry]);
+
+  // Listen for cross-tab or intra-app active patient updates
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === ACTIVE_PATIENT_STORAGE_KEY && e.newValue) {
+        switchToPatient(e.newValue, { persist: false, feedback: true });
+      }
+    };
+    const handleCustomSwitch = (e) => {
+      const nextId = e?.detail?.personaId;
+      if (nextId) {
+        switchToPatient(nextId, { persist: false, feedback: true });
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener(PATIENT_CHANGED_EVENT, handleCustomSwitch);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener(PATIENT_CHANGED_EVENT, handleCustomSwitch);
+    };
+  }, [switchToPatient]);
 
   // Socket.IO lifecycle connection
   useEffect(() => {
@@ -201,8 +306,12 @@ export default function PatientDashboard() {
       }
     });
 
-    // Ingest real-time readings pushed by simulator
+    // Ingest real-time readings pushed by simulator (strictly filtered to active patient)
     socket.on('cgm:reading', (reading) => {
+      const activeMeta = getPatientMeta(personaRef.current, personasRef.current);
+      if (!payloadMatchesPatient(reading, activeMeta)) {
+        return;
+      }
       hasReceivedTelemetryRef.current = true;
       setConnectionInterrupted(false);
       setLatestReading(reading);
@@ -216,48 +325,58 @@ export default function PatientDashboard() {
       });
     });
 
-    // Ingest real-time AI predictions broadcast
+    // Ingest real-time AI predictions broadcast (strictly filtered to active patient)
     socket.on('cgm:prediction', (predictionData) => {
+      const activeMeta = getPatientMeta(personaRef.current, personasRef.current);
+      if (!payloadMatchesPatient(predictionData, activeMeta)) {
+        return;
+      }
       setAiPrediction(predictionData);
     });
 
-    // Receive status updates (running, paused, stopped)
+    // Receive status updates (running, paused, stopped, active patient switched)
     socket.on('cgm:status', (newStatus) => {
       setStatus(newStatus);
-      if (newStatus.personaId) {
-        setSelectedPersonaId(newStatus.personaId);
-        personaRef.current = newStatus.personaId;
+      if (newStatus?.personaId && newStatus.personaId !== personaRef.current) {
+        switchToPatient(newStatus.personaId, { persist: true, feedback: true });
       }
     });
 
     // Receive event notifications
     socket.on('cgm:event', (eventData) => {
+      const activeMeta = getPatientMeta(personaRef.current, personasRef.current);
+      if (eventData && !payloadMatchesPatient(eventData, activeMeta)) {
+        return;
+      }
       const eventName = (eventData.activeEvent || 'Normal').replace('_', ' ').toUpperCase();
       showFeedback(`Metabolic event updated: ${eventName}`, 'info');
     });
 
-    // Ingest emergency breach alerts (Module M7)
+    // Ingest emergency breach alerts (Module M7, strictly filtered to active patient)
     socket.on('cgm:alert', (alertData) => {
+      const activeMeta = getPatientMeta(personaRef.current, personasRef.current);
+      if (!payloadMatchesPatient(alertData, activeMeta)) {
+        return;
+      }
       setActiveEmergencyAlert(alertData);
     });
 
-    socket.on('cgm:alert_acknowledged', () => {
+    socket.on('cgm:alert_acknowledged', (ackData) => {
+      if (ackData && (ackData.userId || ackData.personaId)) {
+        const activeMeta = getPatientMeta(personaRef.current, personasRef.current);
+        if (!payloadMatchesPatient(ackData, activeMeta)) {
+          return;
+        }
+      }
       setActiveEmergencyAlert(null);
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [showFeedback, fetchHorizonHistory]);
+  }, [showFeedback, fetchHorizonHistory, switchToPatient]);
 
-  const activePersona = personas.find((p) => p.id === (status.personaId || selectedPersonaId)) || {
-    id: 'VP-03',
-    name: 'Brittle Type 1 (High Risk)',
-    baseline: 150,
-    targetRange: { low: 70, high: 180 },
-    deviceId: 'CGM-SENSOR-VP03',
-    userId: 'usr_patient_03'
-  };
+  const activePersona = getPatientMeta(status.personaId || selectedPersonaId, personas);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full flex-1">
@@ -268,10 +387,18 @@ export default function PatientDashboard() {
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
               Patient Continuous Glucose Monitor
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
+            <span
+              data-testid="active-patient-pill"
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-200"
+            >
               <Radio className="w-3 h-3 text-emerald-600 animate-pulse" aria-hidden="true" />
-              <span>{activePersona.id} &bull; {activePersona.name}</span>
+              <span>{activePersona.id} &bull; {activePersona.patientName || activePersona.name}</span>
             </span>
+            {activePersona.condition && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold border border-indigo-200">
+                {activePersona.condition}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

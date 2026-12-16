@@ -172,7 +172,11 @@ async function getPatients(req, res) {
   try {
     const personas = getAllPersonas();
     const activeEngineStatus = simulatorService.getStatus();
-    const activePersonaId = activeEngineStatus.currentPersona?.id;
+    const activePersonaId = activeEngineStatus.personaId || 'VP-03';
+    const latestReadingsMap =
+      typeof simulatorService.getAllLatestReadings === 'function'
+        ? simulatorService.getAllLatestReadings()
+        : new Map();
 
     const patientRoster = await Promise.all(
       personas.map(async (p) => {
@@ -180,29 +184,43 @@ async function getPatients(req, res) {
           caregiverName: 'Primary Contact',
           relation: 'Caregiver',
           phone: '+1 (555) 010-0000',
-          riskTier: 'LOW',
+          riskTier: p.riskTier || 'LOW',
           assignedDoctor: 'Dr. Evelyn Reed, MD'
         };
 
-        // Determine current glucose
+        // Determine current glucose (live active tick -> cached persona reading -> MongoDB -> baseline)
         let currentGlucose = p.baseline;
         let trend = 'stable';
         let trendArrow = '→';
         let rateOfChange = 0.0;
         let lastReadingTime = new Date().toISOString();
+        let activeEvent = null;
 
-        // If this persona is actively running in the simulator engine, grab live reading
-        if (p.id === activePersonaId && activeEngineStatus.currentReading) {
-          currentGlucose = activeEngineStatus.currentReading.glucose;
-          trend = activeEngineStatus.currentReading.trend || 'stable';
-          trendArrow = activeEngineStatus.currentReading.trendArrow || '→';
-          rateOfChange = activeEngineStatus.currentReading.rateOfChange || 0.0;
-          lastReadingTime = activeEngineStatus.currentReading.timestamp;
+        const isActiveInDashboard = p.id === activePersonaId;
+        const isSimulating = Boolean(activeEngineStatus.isRunning && isActiveInDashboard);
+        const liveReading =
+          (isActiveInDashboard && activeEngineStatus.latestReading) ||
+          latestReadingsMap.get(p.id) ||
+          null;
+
+        if (liveReading) {
+          currentGlucose = liveReading.glucose;
+          trend = liveReading.trend || 'stable';
+          trendArrow = liveReading.trendArrow || '→';
+          rateOfChange = liveReading.rateOfChange || 0.0;
+          lastReadingTime = liveReading.timestamp || lastReadingTime;
+          activeEvent = liveReading.activeEvent || null;
         } else if (mongoose.connection.readyState === 1) {
           // Query latest from MongoDB
           try {
             const latest = await GlucoseReading.findOne({
-              $or: [{ persona: p.id }, { userId: p.userId }]
+              $or: [
+                { personaId: p.id },
+                { persona: p.id },
+                { persona: p.name },
+                { userId: p.userId },
+                { deviceId: p.deviceId }
+              ]
             })
               .sort({ timestamp: -1 })
               .lean();
@@ -213,6 +231,7 @@ async function getPatients(req, res) {
               trendArrow = latest.trendArrow || '→';
               rateOfChange = latest.rateOfChange || 0.0;
               lastReadingTime = latest.timestamp;
+              activeEvent = latest.activeEvent || null;
             }
           } catch (e) {
             // Ignore DB error and fallback to persona baseline
@@ -232,6 +251,9 @@ async function getPatients(req, res) {
         return {
           id: p.id,
           name: p.name,
+          patientName: p.patientName || p.name,
+          age: p.age || null,
+          condition: p.condition || p.name,
           userId: p.userId,
           deviceId: p.deviceId,
           baseline: p.baseline,
@@ -242,8 +264,11 @@ async function getPatients(req, res) {
           trend,
           trendArrow,
           rateOfChange,
+          activeEvent,
           statusCategory,
-          riskTier: caregiverInfo.riskTier,
+          riskTier: p.riskTier || caregiverInfo.riskTier,
+          isActiveInDashboard,
+          isSimulating,
           caregiver: caregiverInfo,
           activeAlert: activeAlert
             ? {
@@ -267,6 +292,7 @@ async function getPatients(req, res) {
       success: true,
       status: 'ok',
       count: patientRoster.length,
+      activePersonaId,
       data: patientRoster,
       source: 'simulation',
       disclaimer: 'Simulation Only: Virtual patient clinical roster for monitoring demonstration.'
@@ -304,7 +330,13 @@ async function getAgpReport(req, res) {
     if (mongoose.connection.readyState === 1) {
       try {
         rawReadings = await GlucoseReading.find({
-          $or: [{ persona: persona.id }, { userId: persona.userId }]
+          $or: [
+            { personaId: persona.id },
+            { persona: persona.id },
+            { persona: persona.name },
+            { userId: persona.userId },
+            { deviceId: persona.deviceId }
+          ]
         })
           .sort({ timestamp: -1 })
           .limit(1000)
@@ -446,6 +478,9 @@ async function getAgpReport(req, res) {
         patient: {
           id: persona.id,
           name: persona.name,
+          patientName: persona.patientName || persona.name,
+          age: persona.age || null,
+          condition: persona.condition || persona.name,
           userId: persona.userId,
           targetRange: persona.targetRange,
           baseline: persona.baseline,

@@ -29,12 +29,12 @@ import { getAuthHeaders } from '../../lib/auth';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const PERSONAS_LIST = [
-  { id: 'VP-01', name: 'VP-01 • Healthy Individual (Non-Diabetic)', tag: 'Non-Diabetic' },
-  { id: 'VP-02', name: 'VP-02 • Well-Managed Type 1', tag: 'Type 1 Controlled' },
-  { id: 'VP-03', name: 'VP-03 • Brittle Type 1 (High Risk)', tag: 'Type 1 High Risk' },
-  { id: 'VP-04', name: 'VP-04 • Type 2 (Insulin Resistant)', tag: 'Type 2' },
-  { id: 'VP-05', name: 'VP-05 • Pre-Diabetes / Impaired Tolerance', tag: 'Pre-Diabetes' },
-  { id: 'VP-06', name: 'VP-06 • Active Athlete', tag: 'Athlete' }
+  { id: 'VP-01', name: 'VP-01 • Sarah Miller — Healthy (Non-Diabetic)', tag: 'Non-Diabetic' },
+  { id: 'VP-02', name: 'VP-02 • Elena Vance — Well-Managed Type 1', tag: 'Type 1 Controlled' },
+  { id: 'VP-03', name: 'VP-03 • Alex Morgan — Brittle Type 1 (High Risk)', tag: 'Type 1 High Risk' },
+  { id: 'VP-04', name: 'VP-04 • Arthur Chen — Type 2 (Insulin Resistant)', tag: 'Type 2' },
+  { id: 'VP-05', name: 'VP-05 • Rajesh Patel — Pre-Diabetes (IGT)', tag: 'Pre-Diabetes' },
+  { id: 'VP-06', name: 'VP-06 • Liam Carter — Active Athlete', tag: 'Athlete' }
 ];
 
 function ClinicalAgpContent() {
@@ -354,11 +354,15 @@ function ClinicalAgpContent() {
         {/* Patient Selection Bar */}
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            <label
+              htmlFor="agp-patient-select"
+              className="text-xs font-bold text-slate-500 uppercase tracking-wider"
+            >
               Select Monitored Patient:
-            </span>
+            </label>
             <div className="relative">
               <select
+                id="agp-patient-select"
                 value={selectedPatientId}
                 onChange={(e) => setSelectedPatientId(e.target.value)}
                 className="appearance-none bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 pr-8 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -374,7 +378,15 @@ function ClinicalAgpContent() {
           </div>
 
           {patient && (
-            <div className="flex items-center gap-4 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+              {patient.patientName && (
+                <>
+                  <span>
+                    Patient: <strong className="text-slate-900">{patient.patientName}</strong>
+                  </span>
+                  <span className="w-1 h-1 rounded-full bg-slate-300" />
+                </>
+              )}
               <span>
                 Target Range: <strong className="text-slate-900">{patient.targetRange?.low}–{patient.targetRange?.high} mg/dL</strong>
               </span>

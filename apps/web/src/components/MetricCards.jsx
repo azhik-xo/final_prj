@@ -40,8 +40,13 @@ export default function MetricCards({ reading, isConnected, persona }) {
               Patient Profile
             </span>
             <span className="text-xs font-bold text-slate-900 truncate block mt-0.5">
-              {persona?.name || 'Active Patient'}
+              {persona?.patientName || persona?.name || 'Active Patient'}
             </span>
+            {persona?.patientName && persona?.condition && (
+              <span className="text-[10px] font-medium text-slate-500 truncate block">
+                {persona.condition}
+              </span>
+            )}
           </div>
         </div>
         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-mono font-bold shrink-0">

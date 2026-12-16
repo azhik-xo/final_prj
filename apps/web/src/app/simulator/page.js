@@ -20,15 +20,25 @@ import {
   Utensils,
   Sparkles,
   Dumbbell,
-  X
+  X,
+  ArrowRight
 } from 'lucide-react';
 import GlucoseChart from '../../components/GlucoseChart';
+import {
+  FALLBACK_PATIENTS,
+  getPatientMeta,
+  getSavedActivePatientId,
+  persistActivePatient,
+  payloadMatchesPatient,
+  PATIENT_CHANGED_EVENT,
+  ACTIVE_PATIENT_STORAGE_KEY
+} from '../../lib/patientContext';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
 
 export default function SimulatorPage() {
-  const [personas, setPersonas] = useState([]);
+  const [personas, setPersonas] = useState(FALLBACK_PATIENTS);
   const [selectedPersonaId, setSelectedPersonaId] = useState('VP-03');
   const [status, setStatus] = useState({ isRunning: false, isPaused: false });
   const [readings, setReadings] = useState([]);
@@ -40,50 +50,109 @@ export default function SimulatorPage() {
   const [showJsonPayload, setShowJsonPayload] = useState(false);
 
   const socketRef = useRef(null);
+  const selectedPersonaRef = useRef('VP-03');
+  const personasRef = useRef(FALLBACK_PATIENTS);
 
   const notify = useCallback((msg, type = 'info') => {
     setFeedback({ text: msg, type });
     setTimeout(() => setFeedback(null), 4000);
   }, []);
 
-  // Fetch personas and status
+  const loadPatientHistory = useCallback(async (personaId) => {
+    try {
+      const hRes = await fetch(
+        `${API_BASE}/api/v1/cgm/history?hours=1&backfill=true&personaId=${encodeURIComponent(personaId)}`
+      );
+      if (hRes.ok) {
+        const hData = await hRes.json();
+        if (hData.data && Array.isArray(hData.data)) {
+          setReadings(hData.data);
+          if (hData.data.length > 0) {
+            setLatestReading((prev) => prev || hData.data[hData.data.length - 1]);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+  }, []);
+
+  // Fetch personas, active simulator status, and scoped history
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
+      let resolvedId = getSavedActivePatientId() || 'VP-03';
       try {
-        const [pRes, sRes, hRes] = await Promise.all([
+        const [pRes, sRes] = await Promise.all([
           fetch(`${API_BASE}/api/v1/simulator/personas`),
-          fetch(`${API_BASE}/api/v1/simulator/status`),
-          fetch(`${API_BASE}/api/v1/cgm/history?limit=30`)
+          fetch(`${API_BASE}/api/v1/simulator/status`)
         ]);
 
         if (pRes.ok) {
           const pData = await pRes.json();
-          if (isMounted && pData.data) setPersonas(pData.data);
+          if (isMounted && Array.isArray(pData.data) && pData.data.length > 0) {
+            setPersonas(pData.data);
+            personasRef.current = pData.data;
+          }
         }
         if (sRes.ok) {
           const sData = await sRes.json();
           if (isMounted && sData.data) {
             setStatus(sData.data);
-            if (sData.data.personaId) setSelectedPersonaId(sData.data.personaId);
-            if (sData.data.latestReading) setLatestReading(sData.data.latestReading);
-          }
-        }
-        if (hRes.ok) {
-          const hData = await hRes.json();
-          if (isMounted && hData.data) {
-            setReadings(hData.data);
-            if (hData.data.length > 0) setLatestReading(hData.data[hData.data.length - 1]);
+            if (sData.data.personaId) {
+              resolvedId = sData.data.personaId;
+            }
+            if (sData.data.latestReading) {
+              setLatestReading(sData.data.latestReading);
+            }
           }
         }
       } catch (err) {
         console.warn('[Simulator Lab] Initialization deferred:', err.message);
       }
+
+      if (!isMounted) return;
+      selectedPersonaRef.current = resolvedId;
+      setSelectedPersonaId(resolvedId);
+      persistActivePatient(resolvedId, getPatientMeta(resolvedId, personasRef.current));
+      await loadPatientHistory(resolvedId);
     }
 
     loadData();
-    return () => { isMounted = false; };
-  }, []);
+    return () => {
+      isMounted = false;
+    };
+  }, [loadPatientHistory]);
+
+  // Listen for cross-tab or portal-triggered patient switches
+  useEffect(() => {
+    const applySwitch = (nextId) => {
+      if (!nextId || nextId === selectedPersonaRef.current) return;
+      selectedPersonaRef.current = nextId;
+      setSelectedPersonaId(nextId);
+      setReadings([]);
+      setLatestReading(null);
+      loadPatientHistory(nextId);
+    };
+
+    const handleStorage = (e) => {
+      if (e.key === ACTIVE_PATIENT_STORAGE_KEY && e.newValue) {
+        applySwitch(e.newValue);
+      }
+    };
+    const handleCustom = (e) => {
+      if (e.detail?.personaId) {
+        applySwitch(e.detail.personaId);
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(PATIENT_CHANGED_EVENT, handleCustom);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(PATIENT_CHANGED_EVENT, handleCustom);
+    };
+  }, [loadPatientHistory]);
 
   // Socket.IO Listener
   useEffect(() => {
@@ -97,6 +166,9 @@ export default function SimulatorPage() {
     socket.on('disconnect', () => setSocketConnected(false));
 
     socket.on('cgm:reading', (reading) => {
+      const activeMeta = getPatientMeta(selectedPersonaRef.current, personasRef.current);
+      if (!payloadMatchesPatient(reading, activeMeta)) return;
+
       setLatestReading(reading);
       setReadings((prev) => {
         const updated = [...prev, reading];
@@ -104,17 +176,63 @@ export default function SimulatorPage() {
       });
     });
 
-    socket.on('cgm:status', (newStatus) => setStatus(newStatus));
+    socket.on('cgm:status', (newStatus) => {
+      setStatus(newStatus);
+      if (newStatus?.personaId && newStatus.personaId !== selectedPersonaRef.current) {
+        selectedPersonaRef.current = newStatus.personaId;
+        setSelectedPersonaId(newStatus.personaId);
+        setReadings([]);
+        setLatestReading(newStatus.latestReading || null);
+        persistActivePatient(
+          newStatus.personaId,
+          getPatientMeta(newStatus.personaId, personasRef.current)
+        );
+        loadPatientHistory(newStatus.personaId);
+      }
+    });
+
     socket.on('cgm:event', (eventData) => {
       notify(`Injected event: ${eventData.activeEvent || 'none'}`, 'success');
     });
 
     return () => socket.disconnect();
-  }, [notify]);
+  }, [notify, loadPatientHistory]);
+
+  const handleSelectPatient = async (nextPersonaId) => {
+    selectedPersonaRef.current = nextPersonaId;
+    setSelectedPersonaId(nextPersonaId);
+    setReadings([]);
+    setLatestReading(null);
+
+    const nextMeta = getPatientMeta(nextPersonaId, personasRef.current);
+    persistActivePatient(nextPersonaId, nextMeta);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/simulator/select-patient`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ personaId: nextPersonaId })
+      });
+      const json = await res.json();
+      if (res.ok && json.data?.status) {
+        setStatus(json.data.status);
+        if (json.data.status.latestReading) {
+          setLatestReading(json.data.status.latestReading);
+        }
+        notify(`Active patient switched to ${nextMeta.id} (${nextMeta.patientName})`, 'success');
+      }
+    } catch {
+      notify(`Selected ${nextMeta.id} (${nextMeta.patientName}) locally`, 'info');
+    }
+
+    await loadPatientHistory(nextPersonaId);
+  };
 
   // Actions
   const handleStart = async () => {
     setIsLoading(true);
+    const activeMeta = getPatientMeta(selectedPersonaId, personasRef.current);
+    persistActivePatient(selectedPersonaId, activeMeta);
     try {
       const res = await fetch(`${API_BASE}/api/v1/simulator/start`, {
         method: 'POST',
@@ -123,12 +241,12 @@ export default function SimulatorPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setStatus(data.data.status || { isRunning: true, isPaused: false });
+        setStatus(data.data.status || { isRunning: true, isPaused: false, personaId: selectedPersonaId });
         if (data.data.firstReading) {
           setLatestReading(data.data.firstReading);
           setReadings((prev) => [...prev, data.data.firstReading]);
         }
-        notify(`Virtual CGM started for ${selectedPersonaId}!`, 'success');
+        notify(`Virtual CGM started for ${activeMeta.patientName} (${selectedPersonaId})!`, 'success');
       } else {
         notify(data.error || 'Failed to start simulator', 'error');
       }
@@ -196,7 +314,7 @@ export default function SimulatorPage() {
     }
   };
 
-  const selectedPersona = personas.find((p) => p.id === selectedPersonaId);
+  const selectedPersona = getPatientMeta(selectedPersonaId, personas);
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-8 w-full flex-1">
@@ -215,7 +333,7 @@ export default function SimulatorPage() {
             Virtual CGM Simulator Lab
           </h1>
           <p className="text-xs text-slate-600 mt-1">
-            M1 Simulation Engine — Emulates continuous interstitial glucose telemetry, 6 clinical personas, and dynamic metabolic events.
+            M1 Simulation Engine — Emulates continuous interstitial glucose telemetry across 6 named patient profiles and dynamic metabolic events.
           </p>
         </div>
 
@@ -260,27 +378,46 @@ export default function SimulatorPage() {
 
       {/* Control Panel Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        {/* Column 1: Persona Selection */}
+        {/* Column 1: Patient Selection */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
             <User className="w-4 h-4 text-emerald-600" />
-            <span>1. Select Clinical Persona</span>
+            <span>1. Select Patient</span>
           </h2>
+          <label htmlFor="sim-patient-select" className="block text-[11px] font-semibold text-slate-600 mb-1.5">
+            Select Patient
+          </label>
           <select
+            id="sim-patient-select"
+            data-testid="sim-patient-select"
             value={selectedPersonaId}
-            onChange={(e) => setSelectedPersonaId(e.target.value)}
-            disabled={status.isRunning}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
+            onChange={(e) => handleSelectPatient(e.target.value)}
+            disabled={isLoading}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-emerald-600 focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
           >
             {personas.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id}: {p.name} (Fasting: {p.baseline} mg/dL)
+                {p.id} • {p.patientName || p.name} — {p.condition || p.name} (Fasting: {p.baseline} mg/dL)
               </option>
             ))}
           </select>
 
           {selectedPersona && (
             <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                  <span className="text-sm font-extrabold text-slate-900 block">
+                    {selectedPersona.patientName || selectedPersona.name}
+                  </span>
+                  <span className="text-[11px] text-slate-600 font-medium">
+                    {selectedPersona.condition || selectedPersona.name}
+                    {selectedPersona.age ? ` • Age ${selectedPersona.age}` : ''}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[10px] font-bold">
+                  {selectedPersona.id}
+                </span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Baseline Target:</span>
                 <span className="font-bold text-slate-800">{selectedPersona.baseline} mg/dL</span>
@@ -296,6 +433,15 @@ export default function SimulatorPage() {
               <p className="pt-2 border-t border-slate-200 text-slate-600 text-[11px] leading-relaxed">
                 {selectedPersona.description}
               </p>
+              <div className="pt-2">
+                <Link
+                  href="/"
+                  className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs transition-colors"
+                >
+                  <span>View Patient Dashboard</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           )}
         </div>

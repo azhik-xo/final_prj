@@ -3,17 +3,72 @@ const mongoose = require('mongoose');
 const router = express.Router();
 const GlucoseReading = require('../models/glucoseReading.model');
 const aiService = require('../services/ai.service');
-const { getPersona } = require('../simulator/personas');
+const simulatorService = require('../services/simulator.service');
+const { getPersona, getAllPersonas } = require('../simulator/personas');
 
 // In-memory buffer for offline/test mode when MongoDB connection is not active
 const inMemoryReadings = [];
 
 function resolvePersonaSafe(personaId) {
   try {
-    return getPersona(personaId || 'VP-03');
+    return getPersona(personaId || simulatorService.getStatus()?.personaId || 'VP-03');
   } catch {
     return getPersona('VP-03');
   }
+}
+
+function resolveQueryScope({ personaId, userId, deviceId }) {
+  const all = getAllPersonas();
+  if (personaId) {
+    const persona = resolvePersonaSafe(personaId);
+    return { persona, explicitDeviceOnly: false };
+  }
+
+  if (deviceId || userId) {
+    const matched = all.find(
+      (p) => (deviceId && p.deviceId === deviceId) || (userId && p.userId === userId)
+    );
+    if (matched) {
+      return { persona: matched, explicitDeviceOnly: false };
+    }
+    return { persona: null, explicitDeviceOnly: true };
+  }
+
+  const activeId = simulatorService.getStatus()?.personaId || 'VP-03';
+  return { persona: resolvePersonaSafe(activeId), explicitDeviceOnly: false };
+}
+
+function readingMatchesScope(reading, { persona, deviceId, userId }) {
+  if (!reading) return false;
+  if (deviceId && reading.deviceId !== deviceId) return false;
+  if (userId && reading.userId !== userId) return false;
+  if (persona) {
+    return (
+      reading.personaId === persona.id ||
+      reading.persona === persona.id ||
+      reading.userId === persona.userId ||
+      reading.deviceId === persona.deviceId
+    );
+  }
+  return true;
+}
+
+function mergeChronologicalReadings(primary = [], secondary = [], cutoffMs = null, limit = 50) {
+  const seen = new Set();
+  const merged = [];
+
+  for (const item of [...primary, ...secondary]) {
+    if (!item) continue;
+    const tsMs = new Date(item.timestamp).getTime();
+    if (cutoffMs && tsMs < cutoffMs) continue;
+    const dedupeKey = `${item.deviceId || ''}_${item.userId || ''}_${tsMs}_${item.glucose}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    merged.push(item);
+  }
+
+  merged.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  return merged.slice(-limit);
 }
 
 function classifyTrend(rateOfChange) {
@@ -60,6 +115,8 @@ function synthesizeBackfillReadings({ persona, count, startMs, endMs, deviceId, 
 
     synthetic.push({
       _id: `backfill_${persona.id}_${i}_${tsMs}`,
+      personaId: persona.id,
+      patientName: persona.patientName,
       deviceId: deviceId || persona.deviceId,
       userId: userId || persona.userId,
       persona: persona.name,
@@ -94,14 +151,27 @@ router.get('/history', async (req, res) => {
     const parsedLimit = Math.min(500, Math.max(1, parseInt(limit, 10) || defaultLimit));
     const cutoffMs = parsedHours ? Date.now() - parsedHours * 3600 * 1000 : null;
 
+    const scope = resolveQueryScope({ personaId, userId, deviceId });
+    const targetPersona = scope.persona;
+
     let chronological = [];
 
     if (mongoose.connection.readyState === 1) {
-      const query = {};
-      if (deviceId) query.deviceId = deviceId;
-      if (userId) query.userId = userId;
-      if (cutoffMs) query.timestamp = { $gte: new Date(cutoffMs) };
+      const andClauses = [];
+      if (deviceId) andClauses.push({ deviceId });
+      if (userId) andClauses.push({ userId });
+      if (targetPersona) {
+        andClauses.push({
+          $or: [
+            { personaId: targetPersona.id },
+            { userId: targetPersona.userId },
+            { deviceId: targetPersona.deviceId }
+          ]
+        });
+      }
+      if (cutoffMs) andClauses.push({ timestamp: { $gte: new Date(cutoffMs) } });
 
+      const query = andClauses.length > 0 ? { $and: andClauses } : {};
       const readings = await GlucoseReading.find(query)
         .sort({ timestamp: -1 })
         .limit(parsedLimit)
@@ -109,14 +179,25 @@ router.get('/history', async (req, res) => {
 
       chronological = readings.reverse();
     } else {
-      // In-memory fallback
-      let filtered = [...inMemoryReadings];
-      if (deviceId) filtered = filtered.filter(r => r.deviceId === deviceId);
-      if (userId) filtered = filtered.filter(r => r.userId === userId);
-      if (cutoffMs) {
-        filtered = filtered.filter(r => new Date(r.timestamp).getTime() >= cutoffMs);
-      }
-      chronological = filtered.slice(-parsedLimit);
+      const filtered = inMemoryReadings.filter((r) =>
+        readingMatchesScope(r, { persona: targetPersona, deviceId, userId })
+      );
+      const filteredByTime = cutoffMs
+        ? filtered.filter((r) => new Date(r.timestamp).getTime() >= cutoffMs)
+        : filtered;
+      chronological = filteredByTime.slice(-parsedLimit);
+    }
+
+    if (targetPersona && (!deviceId || deviceId === targetPersona.deviceId)) {
+      const liveBuffered = simulatorService
+        .getRecentReadingsForPersona(targetPersona.id)
+        .filter((r) => readingMatchesScope(r, { persona: targetPersona, deviceId, userId }));
+      chronological = mergeChronologicalReadings(
+        chronological,
+        liveBuffered,
+        cutoffMs,
+        parsedLimit
+      );
     }
 
     const shouldBackfill = backfill === 'true' || backfill === true;
@@ -125,7 +206,7 @@ router.get('/history', async (req, res) => {
     if (shouldBackfill && parsedHours) {
       const targetPoints = Math.min(parsedLimit, Math.max(24, parsedHours * 12));
       if (chronological.length < targetPoints) {
-        const persona = resolvePersonaSafe(personaId);
+        const persona = targetPersona || resolvePersonaSafe(personaId);
         const needed = targetPoints - chronological.length;
         const earliestExistingMs =
           chronological.length > 0
@@ -137,8 +218,8 @@ router.get('/history', async (req, res) => {
           count: needed,
           startMs: cutoffMs,
           endMs,
-          deviceId,
-          userId
+          deviceId: deviceId || persona.deviceId,
+          userId: userId || persona.userId
         });
         chronological = [...synthetic, ...chronological].slice(-parsedLimit);
         didBackfill = synthetic.length > 0;
@@ -149,6 +230,7 @@ router.get('/history', async (req, res) => {
       success: true,
       status: 'ok',
       count: chronological.length,
+      personaId: targetPersona ? targetPersona.id : null,
       horizonHours: parsedHours,
       backfilled: didBackfill,
       data: chronological,
@@ -171,31 +253,68 @@ router.get('/history', async (req, res) => {
 router.get('/prediction', async (req, res) => {
   try {
     const { deviceId, userId, personaId } = req.query;
+    const scope = resolveQueryScope({ personaId, userId, deviceId });
+    const targetPersona = scope.persona;
 
     let readings = [];
     if (mongoose.connection.readyState === 1) {
-      const query = {};
-      if (deviceId) query.deviceId = deviceId;
-      if (userId) query.userId = userId;
+      const andClauses = [];
+      if (deviceId) andClauses.push({ deviceId });
+      if (userId) andClauses.push({ userId });
+      if (targetPersona) {
+        andClauses.push({
+          $or: [
+            { personaId: targetPersona.id },
+            { userId: targetPersona.userId },
+            { deviceId: targetPersona.deviceId }
+          ]
+        });
+      }
 
+      const query = andClauses.length > 0 ? { $and: andClauses } : {};
       const results = await GlucoseReading.find(query)
         .sort({ timestamp: -1 })
         .limit(12)
         .lean();
       readings = results.reverse();
     } else {
-      let filtered = [...inMemoryReadings];
-      if (deviceId) filtered = filtered.filter(r => r.deviceId === deviceId);
-      if (userId) filtered = filtered.filter(r => r.userId === userId);
+      const filtered = inMemoryReadings.filter((r) =>
+        readingMatchesScope(r, { persona: targetPersona, deviceId, userId })
+      );
       readings = filtered.slice(-12);
     }
 
-    const prediction = await aiService.getPrediction(readings, [15, 30, 45], personaId || 'VP-01');
+    if (targetPersona && (!deviceId || deviceId === targetPersona.deviceId)) {
+      const liveBuffered = simulatorService
+        .getRecentReadingsForPersona(targetPersona.id)
+        .filter((r) => readingMatchesScope(r, { persona: targetPersona, deviceId, userId }));
+      readings = mergeChronologicalReadings(readings, liveBuffered, null, 12);
+    }
+
+    if (readings.length === 0 && targetPersona) {
+      const nowMs = Date.now();
+      readings = synthesizeBackfillReadings({
+        persona: targetPersona,
+        count: 6,
+        startMs: nowMs - 30 * 60 * 1000,
+        endMs: nowMs,
+        deviceId: targetPersona.deviceId,
+        userId: targetPersona.userId
+      });
+    }
+
+    const effectivePersonaId = targetPersona ? targetPersona.id : (personaId || 'VP-03');
+    const prediction = await aiService.getPrediction(readings, [15, 30, 45], effectivePersonaId);
 
     res.status(200).json({
       success: true,
       status: 'ok',
-      data: prediction,
+      data: {
+        ...prediction,
+        personaId: effectivePersonaId,
+        userId: targetPersona ? targetPersona.userId : (userId || null),
+        deviceId: targetPersona ? targetPersona.deviceId : (deviceId || null)
+      },
       source: 'simulation'
     });
   } catch (error) {
@@ -222,9 +341,18 @@ router.post('/readings', async (req, res) => {
       });
     }
 
+    const matchedPersona = getAllPersonas().find(
+      (p) =>
+        (payload.personaId && p.id === payload.personaId) ||
+        (payload.deviceId && p.deviceId === payload.deviceId) ||
+        (payload.userId && p.userId === payload.userId)
+    );
+
     // Enforce mandatory simulation source tag
     const readingData = {
       ...payload,
+      personaId: payload.personaId || (matchedPersona ? matchedPersona.id : undefined),
+      patientName: payload.patientName || (matchedPersona ? matchedPersona.patientName : undefined),
       source: 'simulation',
       timestamp: payload.timestamp ? new Date(payload.timestamp) : new Date()
     };
@@ -251,6 +379,10 @@ router.post('/readings', async (req, res) => {
       if (inMemoryReadings.length > 500) {
         inMemoryReadings.shift();
       }
+    }
+
+    if (matchedPersona) {
+      simulatorService.recordReading(saved);
     }
 
     res.status(201).json({

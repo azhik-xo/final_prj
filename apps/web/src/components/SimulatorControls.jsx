@@ -29,7 +29,7 @@ export default function SimulatorControls({
             Virtual CGM Simulator Control Center
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Select a virtual clinical persona, control simulation stream, and inject dynamic glycemic events.
+            Select a simulated patient profile, control the telemetry stream, and inject dynamic glycemic events.
           </p>
         </div>
 
@@ -60,21 +60,21 @@ export default function SimulatorControls({
       </div>
 
       <div className="mt-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-        {/* 1. Persona Selector Dropdown */}
+        {/* 1. Patient Selector Dropdown */}
         <div className="md:col-span-5 flex flex-col gap-1.5">
           <label htmlFor="persona-select" className="text-xs font-semibold text-slate-700">
-            Clinical Patient Persona
+            Select Patient
           </label>
           <select
             id="persona-select"
             value={selectedPersonaId}
-            disabled={isRunning && !isPaused}
+            disabled={isLoading}
             onChange={(e) => onSelectPersona(e.target.value)}
-            className="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full text-xs font-medium bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-emerald-600 focus:ring-2 focus:ring-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {personas.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id}: {p.name} (Baseline: {p.baseline} mg/dL)
+                {p.id} • {p.patientName || p.name} — {p.condition || p.name} (Fasting: {p.baseline} mg/dL)
               </option>
             ))}
           </select>

@@ -2,9 +2,23 @@ const { Server } = require('socket.io');
 const mongoose = require('mongoose');
 const aiService = require('../services/ai.service');
 const { alertEngine } = require('../modules/alerts/alertEngine');
+const { getAllPersonas } = require('../simulator/personas');
 
 let ioInstance = null;
-const rollingReadings = [];
+const rollingReadingsByPersona = new Map();
+
+function resolveReadingPersonaId(reading) {
+  if (!reading) return 'VP-03';
+  if (reading.personaId) return String(reading.personaId).toUpperCase();
+  const match = getAllPersonas().find(
+    (p) =>
+      p.deviceId === reading.deviceId ||
+      p.userId === reading.userId ||
+      p.id === reading.persona ||
+      p.name === reading.persona
+  );
+  return match ? match.id : 'VP-01';
+}
 
 function broadcastReading(reading) {
   if (ioInstance) {
@@ -74,21 +88,40 @@ function initSocket(httpServer, corsOrigin) {
     // Lazy load simulator service to prevent circular dependencies
     const simulatorService = require('../services/simulator.service');
 
-    // Send current status & latest reading immediately to new client
-    socket.emit('cgm:status', simulatorService.getStatus());
-    const latest = simulatorService.getLatestReading();
+    // Send current status & latest reading immediately to new client (scoped to active patient)
+    const currentStatus = simulatorService.getStatus();
+    const activePersonaId = currentStatus.personaId || 'VP-03';
+    socket.emit('cgm:status', currentStatus);
+    const latest = simulatorService.getLatestReading(activePersonaId);
     if (latest) {
       socket.emit('cgm:reading', latest);
     }
 
-    // Send latest AI prediction if available
-    if (rollingReadings.length > 0) {
-      aiService.getPrediction(rollingReadings)
-        .then((pred) => socket.emit('cgm:prediction', pred))
+    // Send latest AI prediction for the active patient if available
+    const activeBuffer = rollingReadingsByPersona.get(activePersonaId) || [];
+    if (activeBuffer.length > 0) {
+      aiService.getPrediction(activeBuffer, [15, 30, 45], activePersonaId)
+        .then((pred) =>
+          socket.emit('cgm:prediction', {
+            ...pred,
+            personaId: activePersonaId,
+            userId: currentStatus.userId,
+            deviceId: currentStatus.deviceId
+          })
+        )
         .catch(() => {});
     }
 
     // Support bidirectional controls over WebSocket
+    socket.on('simulator:select_patient', (data) => {
+      try {
+        const { personaId } = data || {};
+        simulatorService.selectPatient(personaId);
+      } catch (err) {
+        socket.emit('simulator:error', { message: err.message });
+      }
+    });
+
     socket.on('simulator:start', (data) => {
       try {
         const { personaId, intervalMs } = data || {};
@@ -140,13 +173,23 @@ module.exports = {
   initCgmSocket: initSocket,
   getIO,
   broadcastReading: (reading) => {
-    broadcastReading(reading);
-    rollingReadings.push(reading);
-    if (rollingReadings.length > 30) rollingReadings.shift();
+    const personaId = resolveReadingPersonaId(reading);
+    const enrichedReading = {
+      ...reading,
+      personaId,
+      source: reading.source || 'simulation'
+    };
+
+    broadcastReading(enrichedReading);
+
+    const personaBuffer = rollingReadingsByPersona.get(personaId) || [];
+    personaBuffer.push(enrichedReading);
+    if (personaBuffer.length > 30) personaBuffer.shift();
+    rollingReadingsByPersona.set(personaId, personaBuffer);
 
     // Clinical Alert Rules Evaluation (Module M7)
     try {
-      const alert = alertEngine.evaluateReading(reading);
+      const alert = alertEngine.evaluateReading(enrichedReading);
       if (alert) {
         broadcastAlert(alert);
         if (mongoose.connection.readyState === 1) {
@@ -160,10 +203,15 @@ module.exports = {
       console.warn('[Socket] Alert evaluation error:', alertErr.message);
     }
 
-    // Generate and broadcast AI predictions
-    aiService.getPrediction(rollingReadings, [15, 30, 45], reading.persona || 'VP-01')
+    // Generate and broadcast patient-scoped AI predictions
+    aiService.getPrediction(personaBuffer, [15, 30, 45], personaId)
       .then((pred) => {
-        broadcastPrediction(pred);
+        broadcastPrediction({
+          ...pred,
+          personaId,
+          userId: enrichedReading.userId,
+          deviceId: enrichedReading.deviceId
+        });
       })
       .catch((err) => {
         console.warn('[Socket] Prediction error:', err.message);
