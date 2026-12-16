@@ -59,7 +59,7 @@
 | **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **APPROVED** | Developer AI |
 | **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **APPROVED** | Developer AI |
-| **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **IN_REVIEW** | Developer AI |
+| **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **APPROVED** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -555,7 +555,7 @@
 
 ### `TASK-UI-PHASE2`: Dashboard Card Craft Polish & Visual-First Diet and Workout Planners
 - **Module:** M3, M5, M6 (Card Craft + Diet Planner + Workout Planner Visual Overhaul)
-- **Status:** **`IN_REVIEW`**
+- **Status:** **`APPROVED`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-UI-CHART-FIX`
 - **Architectural Reference:** `ADR-007`, `ADR-009`, `ADR-010`, `ADR-015`

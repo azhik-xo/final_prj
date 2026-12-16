@@ -899,3 +899,55 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - `TASK-UI-CHART-FIX` is formally **APPROVED**.
 
 ---
+
+### REV-015: Dashboard Card Craft Polish & Visual-First Diet and Workout Planners
+- **TASK ID:** `TASK-UI-PHASE2`
+- **MODULE:** M3, M5, M6 (Card Craft + AI Diet Planner + AI Workout Planner)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Upgraded `MetricCards.jsx`, `AIPredictionCard.jsx`, `GlucoseArcGauge.jsx`, and `TirDonutCard.jsx` with squircle Lucide icon badges, tonal gradient accents, 5-cell battery meter (`battery-cell-meter`), 3-bar signal strength indicator (`signal-strength-bars`), directional horizon delta pills, and SVG gradient glow/fills
+- [x] Transformed `/diet` (`apps/web/src/app/diet/page.js`) into a visual-first studio with SVG Glycemic Spike Dial Gauge (`diet-spike-gauge`), SVG Macro Composition Donut Ring (`diet-macro-donut`) with `donutTotal > 0` zero-division guard, 2-Hour Excursion Area Curve, food-category preset icon avatars with mini macro bars, Before -> After GI swap diff cards, 2x2 plate guidelines, and collapsible bottom clinical boundary `<details>`
+- [x] Transformed `/workout` (`apps/web/src/app/workout/page.js`) with GO/LOCKED/CAUTION visual safety interlock dial, `40-400` mg/dL threshold marker strip (`workout-threshold-bar`), 3-bar visual effort meters (`effort-signal-meter`), SVG Drawdown Dial (`workout-drawdown-gauge`) and Energy Burn Ring (`workout-calorie-ring`), 2-Hour Drawdown Curve with `<70 mg/dL` shaded floor, connected 4-Step Rule of 15 visual flow tiles, and collapsible bottom `<details>`
+- [x] Preserved mandatory ADR-007/ADR-009/ADR-010 clinical safety framing (`source: "simulation"`, no insulin dosing/titration prescriptions, safety lockouts `<90 mg/dL` and `>250 mg/dL`)
+- [x] Zero Unicode emojis verified across `apps/web/src` and `apps/api/src`; updated regression tests pass across all web, API, and Python AI engine suites
+
+**Files reviewed:**
+- `apps/web/src/components/MetricCards.jsx`
+- `apps/web/src/components/GlucoseArcGauge.jsx`
+- `apps/web/src/components/TirDonutCard.jsx`
+- `apps/web/src/components/AIPredictionCard.jsx`
+- `apps/web/src/app/diet/page.js`
+- `apps/web/src/app/workout/page.js`
+- `apps/web/tests/diet.test.js`
+- `apps/web/tests/workout.test.js`
+- `apps/web/tests/page.test.js`
+- `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/web test`: 65 passed, 0 failed across 7 suites.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes built cleanly.
+- `npm.cmd --prefix apps/api test`: 85 passed, 0 failed across 28 suites.
+- `services\ai-engine\.venv\Scripts\pytest.exe services\ai-engine\tests`: 31 passed, 0 failed (1 deprecation warning).
+- Zero-emoji scan (`apps/web/src` & `apps/api/src`): `0` Unicode emojis found.
+
+**Findings:**
+- Inline SVG math gauges clamp values cleanly (`[0, 150]` mg/dL on `/diet` spike dial; `[0, 120]` mg/dL on `/workout` drawdown dial), `donutTotal > 0` guards against zero-macro division, and safety interlock rules preserve `<90 mg/dL` hypo lockout and `>250 mg/dL` high-intensity restriction.
+
+**Security concerns:**
+- None.
+
+**Missing functionality:**
+- None.
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-UI-PHASE2` (commit `947dc30`) is formally **APPROVED**.
+
+**Next recommended task:**
+- Optional UI visual overhaul Phase 3 (`/emergency`, `/caregiver`, `/clinical`) or `TASK-M0-02` / legacy `TASKS.md` ledger cleanup upon Project Owner direction.
+
+---
