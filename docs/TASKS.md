@@ -59,6 +59,7 @@
 | **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **APPROVED** | Developer AI |
 | **`TASK-UI-PHASE1`** | **M3** | Visual-First UI Overhaul Phase 1: Left Sidebar App Shell, Arc Gauge, TIR Donut Ring & Hero Chart | `TASK-M3-HORIZON` | **APPROVED** | Developer AI |
 | **`TASK-UI-CHART-FIX`** | **M3** | Fix Recharts Blank Graph Collapse Inside Flexbox Containers (GlucoseChart + Simulator Lab) | `TASK-UI-PHASE1` | **APPROVED** | Developer AI |
+| **`TASK-UI-PHASE2`** | **M3+M5+M6** | Dashboard Card Craft Polish & Visual-First Diet and Workout Planners | `TASK-UI-CHART-FIX` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -551,6 +552,39 @@
   4. **Verification:**
      - Add regression test in `apps/web/tests/page.test.js` asserting `<GlucoseChart />` renders a non-zero height chart container (`.recharts-responsive-container` style `height: 300px` and non-empty SVG/LineChart without `flex-1` collapse).
      - Run `npm.cmd --prefix apps/web test`, `npm.cmd --prefix apps/web run build`, and verify cleanly in Chromium/Playwright if available or via DOM inspection.
+
+### `TASK-UI-PHASE2`: Dashboard Card Craft Polish & Visual-First Diet and Workout Planners
+- **Module:** M3, M5, M6 (Card Craft + Diet Planner + Workout Planner Visual Overhaul)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-UI-CHART-FIX`
+- **Architectural Reference:** `ADR-007`, `ADR-009`, `ADR-010`, `ADR-015`
+- **Description:**  
+  Upgrade card visual craft on Patient Dashboard and transform Diet (`/diet`) & Workout (`/workout`) planners from word-heavy forms into intuitive visual-first interfaces:
+  1. **Dashboard Card Craft Polish (`MetricCards.jsx`, `AIPredictionCard.jsx`, `GlucoseArcGauge.jsx`, `TirDonutCard.jsx`):**
+     - `MetricCards.jsx`: Add tinted squircle icon badges (`User`, `Battery`, `Radio`, `Activity`), soft top accent borders (`border-t-2` / subtle gradients), a visual **5-cell segmented Battery Meter**, **animated signal strength bars** for `Sensor Link`, and subtle hover lift. Preserve existing labels (`Patient Profile`, `Sensor Link`, `Trend Momentum`).
+     - `GlucoseArcGauge.jsx` & `TirDonutCard.jsx`: Add inner concentric gradient sheen + crisp `70`/`180` radial ticks and directional trend chip (`TrendingUp` / `TrendingDown` / `Minus`) on Arc Gauge; add SVG `<linearGradient>` area fill under the inline trend sparkline and subtle drop-shadow on Donut segments.
+     - `AIPredictionCard.jsx`: Add directional trend icon badges on `+15m / +30m / +45m` cards, clean zone-colored accent borders, and crisp min/projected/max CI range marker visuals while keeping `MAE:`, `Zero-Leakage`, and `+15 Minutes`/`+30 Minutes`/`+45 Minutes` labels intact.
+  2. **Visual-First AI Diet Planner (`apps/web/src/app/diet/page.js`):**
+     - Compact 1-row page header keeping `"AI Diet Planner & Nutritional Telemetry"`, `"Module M5"`, and `"source: simulation"`.
+     - **Visual Prediction Studio (Top 3-Bento / Right Studio Panel):**
+       * SVG **Glycemic Spike Dial Gauge** showing `+Delta mg/dL` across Green (`<30`), Amber (`30–55`), Rose (`>55`) zones (`Estimated Peak Delta`), plus peak countdown chip.
+       * SVG **Macro Composition Donut Ring** (`Carbs`, `Protein`, `Fat`, `Fiber` centered around total kcal & grams, keeping label `"Macro Composition"`).
+       * Gradient **2-Hour Excursion Projection** SVG area curve with green safe band threshold & peak marker pin.
+     - **Visual Meal Preset Cards:** Add food-category Lucide icon avatars (`Coffee`, `Utensils`, `Salad`, `Soup`, `Sandwich`, `CupSoda`), colored GI pills, and mini 3-color macro progress bars inside each card; remove multi-line prose descriptions.
+     - **Visual Swaps Comparison Cards & Guidelines (`Intelligent Low-GI Food Substitutions`, `Diabetic Healthy Plate Guidelines`):** Render swaps as sleek **Before GI pill → Arrow → After GI pill** visual cards with bold `-X mg/dL` savings badges. Keep guidelines as crisp icon checklist tiles and logged meal history clean.
+     - Collapse `Non-Clinical Medical Simulation Boundary` into a clean collapsible `<details>` strip at bottom (preserving exact `"prescribe, or titrate insulin doses"` and `"educational simulation prototype"` phrasing!).
+  3. **Visual-First AI Workout Planner (`apps/web/src/app/workout/page.js`):**
+     - Compact header keeping `"AI Workout Planner & Glycemic Safety Engine"`, `"Module M6"`, and `"source: simulation"`.
+     - **Visual Safety Interlock Dial & Glucose Threshold Strip:** Large status dial (`GO` / `LOCKED` / `CAUTION`) + horizontal `40–400` mg/dL threshold bar pinning current glucose relative to `90` lockout and `250` hyper limits, alongside clean scenario switcher buttons (`Safe (135 mg/dL)`, `Low / Hypo (78 mg/dL)`, etc.) and exact safety titles (`Interlock Disengaged`, `Clinical Lockout Active`, `Exercise Locked: Low Glucose Level`, `DO NOT EXERCISE`).
+     - **Visual Workout Presets:** Activity Lucide icons (`Footprints`, `Zap`, `Bike`, `Waves`, `Dumbbell`, `Heart`) + visual **3-Bar Effort Meter** (`Low=1`, `Moderate=2`, `High=3`) + `MET` / `mins` pills, removing dense prose.
+     - **Visual Drawdown Panel:** Drop gauge (`Estimated Glucose Drawdown`), **Start → Projected Nadir transition pill**, **Calorie Burn visual ring**, and **2-Hour Drawdown & Recovery Curve** with shaded red `<70` danger floor.
+     - **Visual 4-Step Rule of 15 Strip:** Connected 4-card visual step flow (`1. Stop` -> `2. 15g Carbs` -> `3. Wait 15m` -> `4. Recheck`) keeping exact heading `"Hypoglycemia Emergency Protocol: The Rule of 15"` and `"15g of fast-acting simple carbohydrates"`.
+     - Collapse `Non-Clinical Exercise Simulation Boundary` into a clean bottom `<details>` strip preserving `"educational simulation prototype"`.
+  4. **Verification:**
+     - Zero Unicode emojis across all source files (`apps/web/src`).
+     - Add/update Jest visual aid assertions in `apps/web/tests/diet.test.js`, `apps/web/tests/workout.test.js`, and `apps/web/tests/page.test.js` (keeping 100% pass rate!).
+     - Run `npm.cmd --prefix apps/web test`, `npm.cmd --prefix apps/web run build`, and `npm.cmd --prefix apps/api test`.
 
 ### `TASK-M4-FULL`: AI Intelligence Engine: Trend Analytics, Short-Term Forecasting (15/30/45m) & Anomaly Detection
 - **Module:** M4 (AI Intelligence Engine)

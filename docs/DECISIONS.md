@@ -20,6 +20,7 @@ This document formalizes the key architectural, technical, and safety decisions 
 - [ADR-012: Multi-Role Clinical Oversight Architecture & Ambulatory Glucose Profile (AGP) Standard](#adr-012-multi-role-clinical-oversight-architecture--ambulatory-glucose-profile-agp-standard)
 - [ADR-013: Role-Based Access Control (RBAC), Interactive SOS Mapping & Multi-Horizon Telemetry](#adr-013-role-based-access-control-rbac-interactive-sos-mapping--multi-horizon-telemetry)
 - [ADR-014: Visual-First Clinical Design System, Left Sidebar Shell & SVG Data Visualization Aids](#adr-014-visual-first-clinical-design-system-left-sidebar-shell--svg-data-visualization-aids)
+- [ADR-015: Card Craft Refinement & Visual-First Diet and Workout Planners](#adr-015-card-craft-refinement--visual-first-diet-and-workout-planners)
 
 ---
 
@@ -314,3 +315,30 @@ This document formalizes the key architectural, technical, and safety decisions 
 - **Trade-offs:**  
   *Pros:* Instant cognitive scan under 3 seconds, zero vertical scrolling required to view live trajectory + safety zone, preserves 100% ADR-007 compliance.  
   *Cons:* Requires coordinated update of dashboard layout and unit tests verifying preserved accessibility labels.
+
+
+---
+
+### ADR-015: Card Craft Refinement & Visual-First Diet and Workout Planners
+- **Status:** **APPROVED**
+- **Date:** 2026-12-16
+- **Context:**  
+  Following `TASK-UI-PHASE1`, user feedback confirmed the left-sidebar layout works well, while highlighting two remaining UX gaps:
+  1. Dashboard telemetry cards (`MetricCards.jsx`, `AIPredictionCard.jsx`, `GlucoseArcGauge.jsx`, `TirDonutCard.jsx`) appear overly flat and monochrome without distinctive icon containers, gradient accents, or micro-visualizations.
+  2. Diet Planner (`/diet`) and Workout Planner (`/workout`) remain overly text-heavy, forcing users to parse paragraphs instead of immediate visual cues (donut rings, glycemic meters, effort bars, visual swap diffs, and stepped emergency visuals).
+- **Decision:**  
+  Execute `TASK-UI-PHASE2` to elevate dashboard card polish and transform `/diet` and `/workout` into visual-first planners:
+  1. *Dashboard Card Craft Elevation:*  
+     - Add tinted squircle icon badges, subtle tonal gradient accents, segmented 5-cell battery indicator, animated signal bars, directional forecast trend pills, and gradient SVG stroke glow on gauges/sparklines.
+  2. *Visual-First Diet Planner (`/diet`):*  
+     - Promote an above-the-fold visual prediction studio featuring: SVG **Spike Gauge Dial**, SVG **Macro Composition Donut Ring** (Carbs/Protein/Fat/Fiber around kcal), and shaded **2-Hour Excursion Area Graph**.
+     - Upgrade preset cards with category Lucide icon avatars, visual GI badges, and mini macro bars while stripping bloated prose.
+     - Transform `Low-GI Food Substitutions` into scannable **Before GI → After GI comparison badges** with bold excursion reduction savings chips.
+  3. *Visual-First Workout Planner (`/workout`):*  
+     - Replace prose safety banners with a **Traffic-Light Safety Dial (`GO` / `LOCKED` / `CAUTION`)** + interactive `40–400` mg/dL horizontal threshold strip marking current glucose vs `90` lockout and `250` hyper threshold.
+     - Upgrade preset cards with activity icons and a **3-bar visual effort meter**, plus a visual **Drawdown Drop Gauge**, **Start → Nadir transition pill**, and connected **4-step Rule of 15 visual flow tiles**.
+  4. *Disclaimer Tidiness & Test Preservation:*  
+     - Present mandatory ADR-007 boundaries inside clean collapsible `<details>` strips while preserving exact test identifiers and clinical safety assertions (`diet.test.js`, `workout.test.js`, `page.test.js`).
+- **Trade-offs:**  
+  *Pros:* Dramatic reduction in reading cognitive load on meal/exercise planning; cohesive visual craft matching modern digital health SaaS platforms.  
+  *Cons:* Increased SVG component complexity covered via updated Jest regression suites.
