@@ -32,8 +32,15 @@ export default function PatientDashboard() {
   const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [viewMode, setViewMode] = useState('clinical'); // 'clinical' | 'senior'
   const [activeEmergencyAlert, setActiveEmergencyAlert] = useState(null);
+  const [horizonHours, setHorizonHours] = useState(1);
+  const [isLoadingHorizon, setIsLoadingHorizon] = useState(false);
+  const [connectionInterrupted, setConnectionInterrupted] = useState(false);
 
   const socketRef = useRef(null);
+  const hasReceivedTelemetryRef = useRef(false);
+  const wasInterruptedRef = useRef(false);
+  const horizonRef = useRef(1);
+  const personaRef = useRef('VP-03');
 
   // Restore saved view mode preference from localStorage
   useEffect(() => {
@@ -60,6 +67,38 @@ export default function PatientDashboard() {
     }, 4000);
   }, []);
 
+  // Fetch multi-horizon CGM history with deterministic backfill (TASK-M3-HORIZON)
+  const fetchHorizonHistory = useCallback(async (hours, personaId) => {
+    setIsLoadingHorizon(true);
+    try {
+      const targetPersona = personaId || personaRef.current || 'VP-03';
+      const hRes = await fetch(
+        `${API_BASE}/api/v1/cgm/history?hours=${hours}&backfill=true&personaId=${encodeURIComponent(targetPersona)}`
+      );
+      if (hRes.ok) {
+        const hData = await hRes.json();
+        if (hData.data && Array.isArray(hData.data) && hData.data.length > 0) {
+          setReadings(hData.data);
+          setLatestReading((prev) => prev || hData.data[hData.data.length - 1]);
+          hasReceivedTelemetryRef.current = true;
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    } finally {
+      setIsLoadingHorizon(false);
+    }
+  }, []);
+
+  const handleHorizonChange = useCallback(
+    (hours) => {
+      setHorizonHours(hours);
+      horizonRef.current = hours;
+      fetchHorizonHistory(hours, personaRef.current);
+    },
+    [fetchHorizonHistory]
+  );
+
   // Fetch initial configuration & historical telemetry
   useEffect(() => {
     let isMounted = true;
@@ -82,20 +121,25 @@ export default function PatientDashboard() {
             setStatus(sData.data);
             if (sData.data.personaId) {
               setSelectedPersonaId(sData.data.personaId);
+              personaRef.current = sData.data.personaId;
             }
             if (sData.data.latestReading) {
               setLatestReading(sData.data.latestReading);
+              hasReceivedTelemetryRef.current = true;
             }
           }
         }
 
         // 3. Fetch recent history for initial chart hydration
-        const hRes = await fetch(`${API_BASE}/api/v1/cgm/history?limit=30`);
+        const hRes = await fetch(
+          `${API_BASE}/api/v1/cgm/history?hours=1&backfill=true&personaId=${encodeURIComponent(personaRef.current)}`
+        );
         if (hRes.ok) {
           const hData = await hRes.json();
           if (isMounted && hData.data && hData.data.length > 0) {
             setReadings(hData.data);
             setLatestReading(hData.data[hData.data.length - 1]);
+            hasReceivedTelemetryRef.current = true;
           }
         }
 
@@ -139,19 +183,32 @@ export default function PatientDashboard() {
 
     socket.on('connect', () => {
       setSocketConnected(true);
+      if (wasInterruptedRef.current) {
+        wasInterruptedRef.current = false;
+        setConnectionInterrupted(false);
+        fetchHorizonHistory(horizonRef.current, personaRef.current);
+        showFeedback('Telemetry reconnected — missed gap backfilled automatically.', 'success');
+      }
     });
 
     socket.on('disconnect', () => {
       setSocketConnected(false);
+      if (hasReceivedTelemetryRef.current) {
+        wasInterruptedRef.current = true;
+        setConnectionInterrupted(true);
+      }
     });
 
     // Ingest real-time readings pushed by simulator
     socket.on('cgm:reading', (reading) => {
+      hasReceivedTelemetryRef.current = true;
+      setConnectionInterrupted(false);
       setLatestReading(reading);
       setReadings((prev) => {
+        const cap = Math.max(50, horizonRef.current * 12);
         const updated = [...prev, reading];
-        if (updated.length > 50) {
-          return updated.slice(updated.length - 50);
+        if (updated.length > cap) {
+          return updated.slice(updated.length - cap);
         }
         return updated;
       });
@@ -167,6 +224,7 @@ export default function PatientDashboard() {
       setStatus(newStatus);
       if (newStatus.personaId) {
         setSelectedPersonaId(newStatus.personaId);
+        personaRef.current = newStatus.personaId;
       }
     });
 
@@ -188,7 +246,7 @@ export default function PatientDashboard() {
     return () => {
       socket.disconnect();
     };
-  }, [showFeedback]);
+  }, [showFeedback, fetchHorizonHistory]);
 
   const activePersona = personas.find((p) => p.id === (status.personaId || selectedPersonaId)) || {
     id: 'VP-03',
@@ -287,6 +345,21 @@ export default function PatientDashboard() {
           </div>
         </div>
 
+        {/* Connection-Gap Buffering & Auto-Resync Banner (TASK-M3-HORIZON) */}
+        {connectionInterrupted && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="telemetry-gap-banner"
+            className="mt-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center gap-2"
+          >
+            <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+            <span>
+              Telemetry Connection Interrupted — Buffering gap; auto-resync on reconnect
+            </span>
+          </div>
+        )}
+
         {/* Transient feedback notification */}
         {feedbackMessage && (
           <div className={`mt-4 px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-between border ${
@@ -328,7 +401,10 @@ export default function PatientDashboard() {
           <GlucoseChart
             readings={readings}
             predictions={aiPrediction?.predictions || []}
-            maxPoints={50}
+            maxPoints={horizonHours >= 6 ? 288 : 60}
+            horizonHours={horizonHours}
+            onHorizonChange={handleHorizonChange}
+            isLoadingHorizon={isLoadingHorizon}
           />
         </>
       )}

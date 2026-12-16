@@ -21,8 +21,10 @@ import {
   X,
   Volume2,
   VolumeX,
-  Check
+  Check,
+  MapPin as MapPinIcon
 } from 'lucide-react';
+import SimulatedSosMap from '../../components/SimulatedSosMap';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -60,6 +62,7 @@ export default function EmergencyHubPage() {
   const [statusMessage, setStatusMessage] = useState(null);
   const [countdown, setCountdown] = useState(60);
   const [simulatedEta, setSimulatedEta] = useState(8);
+  const [previewDispatchMap, setPreviewDispatchMap] = useState(false);
 
   // Fetch active alert & history
   const fetchEmergencyData = useCallback(async () => {
@@ -522,26 +525,45 @@ export default function EmergencyHubPage() {
                   Automated simulated ambulance routing with synthetic GPS coordinate transmission and live ETA tracking.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-200/80 text-[11px] font-mono text-rose-700 font-semibold">
-                Unit: AMB-GLUCO-108 &bull; ETA ~8 min
+              <div className="mt-4 pt-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono text-rose-700 font-semibold">
+                  Unit: AMB-GLUCO-108 &bull; ETA ~8 min
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDispatchMap((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold transition-colors"
+                >
+                  <MapPinIcon className="w-3 h-3" aria-hidden="true" />
+                  <span>{previewDispatchMap ? 'Hide Map Preview' : 'Preview Dispatch Map'}</span>
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Live Simulated Ambulance GPS Tracking Card */}
-          {(activeAlert?.simulatedSos?.dispatched || activeAlert?.stage === 3) && (
-            <div className="p-4 rounded-xl bg-slate-900 text-white border border-slate-800 space-y-3">
+          {/* Live Simulated Ambulance GPS Tracking Card & Interactive Route Map */}
+          {(activeAlert?.simulatedSos?.dispatched || activeAlert?.stage === 3 || previewDispatchMap) && (
+            <div className="p-4 rounded-xl bg-slate-900 text-white border border-slate-800 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-rose-500 animate-ping" />
                   <span className="text-xs font-bold uppercase tracking-wider text-rose-400">
-                    Simulated EMS Unit In Transit
+                    {activeAlert?.simulatedSos?.dispatched || activeAlert?.stage === 3
+                      ? 'Simulated EMS Unit In Transit'
+                      : 'Simulated EMS Dispatch Route Preview'}
                   </span>
                 </div>
                 <span className="text-[11px] font-mono text-slate-400">
                   Vehicle ID: {activeAlert?.simulatedSos?.vehicleId || 'AMB-GLUCO-108'}
                 </span>
               </div>
+
+              <SimulatedSosMap
+                coords={activeAlert?.simulatedSos?.coords || { lat: 13.0827, lng: 80.2707 }}
+                vehicleId={activeAlert?.simulatedSos?.vehicleId || 'AMB-GLUCO-108'}
+                etaMinutes={activeAlert?.simulatedSos?.etaMinutes || simulatedEta}
+                dispatched={Boolean(activeAlert?.simulatedSos?.dispatched || activeAlert?.stage === 3)}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
                 <div className="bg-slate-800/80 p-2.5 rounded-lg">
@@ -553,13 +575,15 @@ export default function EmergencyHubPage() {
                 <div className="bg-slate-800/80 p-2.5 rounded-lg">
                   <span className="text-[10px] text-slate-400 block">Estimated Arrival Time</span>
                   <span className="font-mono font-bold text-emerald-400">
-                    ~8 minutes (Simulated)
+                    ~{activeAlert?.simulatedSos?.etaMinutes || simulatedEta} minutes (Simulated)
                   </span>
                 </div>
                 <div className="bg-slate-800/80 p-2.5 rounded-lg">
                   <span className="text-[10px] text-slate-400 block">Dispatch Status</span>
                   <span className="font-bold text-amber-400">
-                    Priority 1 Emergency Response
+                    {activeAlert?.simulatedSos?.dispatched || activeAlert?.stage === 3
+                      ? 'Priority 1 Emergency Response'
+                      : 'Simulation Standby Route'}
                   </span>
                 </div>
               </div>

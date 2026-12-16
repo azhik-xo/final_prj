@@ -1,12 +1,23 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import PatientDashboard from '../src/app/page';
 import SimulatorPage from '../src/app/simulator/page';
 
-// Mock socket.io-client
+if (typeof global.ResizeObserver === 'undefined') {
+  global.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
+// Mock socket.io-client with event handler capture for disconnect/reconnect testing
+const socketHandlers = {};
 jest.mock('socket.io-client', () => {
   const mockSocket = {
-    on: jest.fn(),
+    on: jest.fn((event, handler) => {
+      socketHandlers[event] = handler;
+    }),
     off: jest.fn(),
     emit: jest.fn(),
     disconnect: jest.fn(),
@@ -131,6 +142,67 @@ describe('PatientDashboard Component (Clinical View - Route Isolation)', () => {
 
     expect(screen.getAllByText(/simulation/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Metabolic Status/i)).toBeInTheDocument();
+  });
+
+  it('switches chart horizons (1H, 3H, 6H, 24H) and requests backfilled telemetry', async () => {
+    render(<PatientDashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('horizon-6h')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('horizon-6h'));
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/cgm/history?hours=6&backfill=true')
+      );
+      expect(screen.getByTestId('horizon-24h')).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByTestId('horizon-24h'));
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/cgm/history?hours=24&backfill=true')
+      );
+    });
+  });
+
+  it('shows telemetry gap buffering banner when socket disconnects after receiving telemetry and resyncs on reconnect', async () => {
+    render(<PatientDashboard />);
+
+    await waitFor(() => {
+      expect(typeof socketHandlers['cgm:reading']).toBe('function');
+    });
+
+    act(() => {
+      socketHandlers['connect']?.();
+      socketHandlers['cgm:reading']?.({
+        glucose: 124,
+        rateOfChange: 0.2,
+        trendArrow: '→',
+        timestamp: new Date().toISOString(),
+        source: 'simulation'
+      });
+    });
+
+    act(() => {
+      socketHandlers['disconnect']?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('telemetry-gap-banner')).toBeInTheDocument();
+      expect(screen.getByText(/Telemetry Connection Interrupted/i)).toBeInTheDocument();
+    });
+
+    act(() => {
+      socketHandlers['connect']?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('telemetry-gap-banner')).not.toBeInTheDocument();
+    });
   });
 });
 

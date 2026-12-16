@@ -23,8 +23,15 @@ const { alertEngine } = require('../src/modules/alerts/alertEngine');
 const simulatorService = require('../src/services/simulator.service');
 
 describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
-  before(() => {
+  let caregiverToken = '';
+  let doctorToken = '';
+
+  before(async () => {
     alertEngine.reset();
+    const cgRes = await request(app).post('/api/v1/auth/demo-login').send({ role: 'caregiver' });
+    caregiverToken = cgRes.body.data.token;
+    const docRes = await request(app).post('/api/v1/auth/demo-login').send({ role: 'doctor' });
+    doctorToken = docRes.body.data.token;
   });
 
   after(() => {
@@ -251,7 +258,9 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
   // STEP 6: M8 Caregiver Oversight & Remote Acknowledgment
   describe('Step 6: Caregiver Portal & Remote Emergency Acknowledgment (M8)', () => {
     it('reflects active emergency in the multi-patient caregiver roster', async () => {
-      const rosterRes = await request(app).get('/api/v1/clinical/patients');
+      const rosterRes = await request(app)
+        .get('/api/v1/clinical/patients')
+        .set('Authorization', `Bearer ${caregiverToken}`);
       assert.equal(rosterRes.status, 200);
       assert.equal(rosterRes.body.success, true);
       assert.equal(rosterRes.body.count, 6);
@@ -269,6 +278,7 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
 
       const ackRes = await request(app)
         .post('/api/v1/clinical/caregiver/acknowledge')
+        .set('Authorization', `Bearer ${caregiverToken}`)
         .send({
           alertId: activeAlert.alertId,
           patientId: 'VP-03',
@@ -290,7 +300,9 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
   // STEP 7: M8 Doctor AGP Clinical Profile & Consultation Notes
   describe('Step 7: Doctor Ambulatory Glucose Profile (AGP) & Consultation Notes (M8)', () => {
     it('generates international standard AGP report conforming to consensus formulas', async () => {
-      const agpRes = await request(app).get('/api/v1/clinical/agp/VP-03');
+      const agpRes = await request(app)
+        .get('/api/v1/clinical/agp/VP-03')
+        .set('Authorization', `Bearer ${doctorToken}`);
 
       assert.equal(agpRes.status, 200);
       assert.equal(agpRes.body.success, true);
@@ -330,7 +342,10 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
         tirSummary: { inRangePercent: 62.5, cvPercent: 38.2, gmiPercent: 7.1 }
       };
 
-      const createRes = await request(app).post('/api/v1/clinical/notes').send(validNote);
+      const createRes = await request(app)
+        .post('/api/v1/clinical/notes')
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send(validNote);
       assert.equal(createRes.status, 201);
       assert.equal(createRes.body.success, true);
       assert.equal(createRes.body.data.patientId, 'VP-03');
@@ -344,13 +359,18 @@ describe('TASK-E2E-01: Full Monorepo Multi-Module Integration Protocol', () => {
         recommendations: 'Prescribe 15 units of Lantus daily and 4 units of Humalog before lunch.'
       };
 
-      const rejectRes = await request(app).post('/api/v1/clinical/notes').send(unsafeNote);
+      const rejectRes = await request(app)
+        .post('/api/v1/clinical/notes')
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send(unsafeNote);
       assert.equal(rejectRes.status, 400);
       assert.equal(rejectRes.body.success, false);
       assert.match(rejectRes.body.message, /ADR-007|insulin units/i);
 
       // 3. Retrieve note history
-      const getNotesRes = await request(app).get('/api/v1/clinical/notes/VP-03');
+      const getNotesRes = await request(app)
+        .get('/api/v1/clinical/notes/VP-03')
+        .set('Authorization', `Bearer ${doctorToken}`);
       assert.equal(getNotesRes.status, 200);
       assert.ok(getNotesRes.body.count >= 1);
     });

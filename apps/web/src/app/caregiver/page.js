@@ -21,10 +21,12 @@ import {
   ShieldCheck,
   Info
 } from 'lucide-react';
+import RoleGuard from '../../components/RoleGuard';
+import { getAuthHeaders } from '../../lib/auth';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-export default function CaregiverPortalPage() {
+function CaregiverPortalContent() {
   const [patients, setPatients] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -35,7 +37,9 @@ export default function CaregiverPortalPage() {
   // Fetch patient roster with live simulated metrics & alert status
   const fetchPatients = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/clinical/patients`);
+      const res = await fetch(`${API_BASE}/api/v1/clinical/patients`, {
+        headers: { ...getAuthHeaders() }
+      });
       if (!res.ok) {
         throw new Error(`Failed to load patient roster (HTTP ${res.status})`);
       }
@@ -64,7 +68,10 @@ export default function CaregiverPortalPage() {
     try {
       const res = await fetch(`${API_BASE}/api/v1/clinical/caregiver/acknowledge`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({
           alertId,
           patientId,
@@ -507,5 +514,16 @@ export default function CaregiverPortalPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CaregiverPortalPage() {
+  return (
+    <RoleGuard
+      allowedRoles={['caregiver', 'doctor']}
+      portalTitle="Caregiver Oversight Portal"
+    >
+      <CaregiverPortalContent />
+    </RoleGuard>
   );
 }

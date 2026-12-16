@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import EmergencyAlertModal from '../src/components/EmergencyAlertModal';
 import EmergencyHubPage from '../src/app/emergency/page';
+import SimulatedSosMap from '../src/components/SimulatedSosMap';
 
 // Mock Web Audio API
 beforeAll(() => {
@@ -241,5 +242,47 @@ describe('EmergencyHubPage (Module M7 / TASK-M7-FULL)', () => {
     const textContent = container.textContent || '';
     const emojiRegex = /[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u26FF\u2700-\u27BF]/;
     expect(emojiRegex.test(textContent)).toBe(false);
+  });
+
+  it('opens interactive SimulatedSosMap preview from Stage 3 card', async () => {
+    await renderEmergencyPage();
+
+    const previewBtn = screen.getByRole('button', { name: /Preview Dispatch Map/i });
+    await React.act(async () => {
+      fireEvent.click(previewBtn);
+    });
+
+    expect(screen.getByTestId('simulated-sos-map')).toBeInTheDocument();
+    expect(screen.getByText(/SIMULATED GPS TELEMETRY — NO REAL DISPATCH/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/13\.0827° N, 80\.2707° E/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe('SimulatedSosMap Component (TASK-M7-03-MAP)', () => {
+  it('renders coordinates, zoom controls, vector/OSM toggle, and zero emojis', () => {
+    const { container } = render(
+      <SimulatedSosMap
+        coords={{ lat: 13.0827, lng: 80.2707 }}
+        vehicleId="AMB-GLUCO-108"
+        etaMinutes={6}
+        dispatched
+      />
+    );
+
+    expect(screen.getByText(/SIMULATED GPS TELEMETRY — NO REAL DISPATCH/i)).toBeInTheDocument();
+    expect(screen.getByText(/13\.0827° N, 80\.2707° E/i)).toBeInTheDocument();
+    expect(screen.getByTestId('map-zoom-label')).toHaveTextContent('100%');
+
+    fireEvent.click(screen.getByRole('button', { name: /Zoom in dispatch map/i }));
+    expect(screen.getByTestId('map-zoom-label')).toHaveTextContent('125%');
+
+    fireEvent.click(screen.getByRole('button', { name: /Recenter dispatch map/i }));
+    expect(screen.getByTestId('map-zoom-label')).toHaveTextContent('100%');
+
+    fireEvent.click(screen.getByRole('button', { name: /OpenStreetMap/i }));
+    expect(screen.getByTitle('Simulated EMS Dispatch Map View')).toBeInTheDocument();
+
+    const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+    expect(emojiRegex.test(container.innerHTML)).toBe(false);
   });
 });

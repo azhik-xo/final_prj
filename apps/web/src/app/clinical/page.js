@@ -23,6 +23,8 @@ import {
   User,
   X
 } from 'lucide-react';
+import RoleGuard from '../../components/RoleGuard';
+import { getAuthHeaders } from '../../lib/auth';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
@@ -62,7 +64,9 @@ function ClinicalAgpContent() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/clinical/agp/${patientId}`);
+      const res = await fetch(`${API_BASE}/api/v1/clinical/agp/${patientId}`, {
+        headers: { ...getAuthHeaders() }
+      });
       if (!res.ok) {
         throw new Error(`Failed to load AGP Report (HTTP ${res.status})`);
       }
@@ -80,7 +84,9 @@ function ClinicalAgpContent() {
   // Fetch Physician Consultation Notes for active patient
   const fetchNotes = useCallback(async (patientId) => {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/clinical/notes/${patientId}`);
+      const res = await fetch(`${API_BASE}/api/v1/clinical/notes/${patientId}`, {
+        headers: { ...getAuthHeaders() }
+      });
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
@@ -126,7 +132,10 @@ function ClinicalAgpContent() {
 
       const res = await fetch(`${API_BASE}/api/v1/clinical/notes`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
         body: JSON.stringify({
           patientId: selectedPatientId,
           doctorName: noteForm.doctorName,
@@ -878,7 +887,12 @@ export default function ClinicalAgpPage() {
         </div>
       }
     >
-      <ClinicalAgpContent />
+      <RoleGuard
+        allowedRoles={['doctor']}
+        portalTitle="Doctor AGP Clinical Portal"
+      >
+        <ClinicalAgpContent />
+      </RoleGuard>
     </Suspense>
   );
 }

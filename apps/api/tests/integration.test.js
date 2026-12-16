@@ -118,6 +118,24 @@ describe('TASK-INT-01: CGM Telemetry API & Persistence Validation', () => {
     assert.equal(res.body.source, 'simulation');
   });
 
+  it('GET /api/v1/cgm/history should support multi-horizon backfill queries (hours=6&backfill=true)', async () => {
+    const res = await request(app).get('/api/v1/cgm/history?hours=6&backfill=true&personaId=VP-03');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'ok');
+    assert.equal(res.body.source, 'simulation');
+    assert.equal(res.body.horizonHours, 6);
+    assert.equal(res.body.backfilled, true);
+    assert.ok(Array.isArray(res.body.data));
+    assert.ok(res.body.data.length >= 24, `Expected >= 24 points, got ${res.body.data.length}`);
+
+    const cutoffMs = Date.now() - 6 * 3600 * 1000 - 60 * 1000;
+    for (const pt of res.body.data) {
+      assert.equal(pt.source, 'simulation');
+      assert.ok(pt.glucose >= 40 && pt.glucose <= 400, `Glucose out of range: ${pt.glucose}`);
+      assert.ok(new Date(pt.timestamp).getTime() >= cutoffMs, 'Reading must fall inside requested 6h horizon');
+    }
+  });
+
   it('GET /api/v1/cgm/prediction should return short-term AI forecasts and breach warning', async () => {
     const res = await request(app).get('/api/v1/cgm/prediction?deviceId=VIRTUAL_CGM_TEST01');
     assert.equal(res.status, 200);

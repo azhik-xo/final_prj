@@ -54,9 +54,9 @@
 | **`TASK-M7-01`** | **M7** | Critical Glycemic Event & Rapid Drop Detection Rule Engine | `TASK-M2-02` | **BACKLOG** | Developer AI |
 | **`TASK-M7-02`** | **M7** | Two-Tier Patient Acknowledgment Countdown Workflow | `TASK-M7-01`, `TASK-M3-01` | **BACKLOG** | Developer AI |
 | **`TASK-M7-03`** | **M7** | Caregiver Push Notification & Simulated SOS Dispatch | `TASK-M7-02` | **BACKLOG** | Developer AI |
-| **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **READY** | Developer AI |
-| **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **READY** | Developer AI |
-| **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **READY** | Developer AI |
+| **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **IN_REVIEW** | Developer AI |
+| **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **IN_REVIEW** | Developer AI |
+| **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **IN_REVIEW** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -444,7 +444,7 @@
 
 ### `TASK-M8-01`: Role-Based Access Control (Patient, Caregiver, Doctor)
 - **Module:** M8 (Caregiver & Doctor Clinical Portal / Auth)
-- **Status:** **`READY`**
+- **Status:** **`IN_REVIEW`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-M8-FULL`
 - **Architectural Reference:** `ADR-007`, `ADR-012`, `ADR-013`
@@ -475,7 +475,7 @@
 
 ### `TASK-M7-03-MAP`: Interactive Simulated SOS Dispatch Map UI & Live Route Tracker
 - **Module:** M7 (Emergency Response Engine)
-- **Status:** **`READY`**
+- **Status:** **`IN_REVIEW`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-M7-FULL`
 - **Architectural Reference:** `ADR-007`, `ADR-011`, `ADR-013`
@@ -492,7 +492,7 @@
 
 ### `TASK-M3-HORIZON`: Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering
 - **Module:** M3 (Real-Time Patient Dashboard)
-- **Status:** **`READY`**
+- **Status:** **`IN_REVIEW`**
 - **Assignee:** Developer AI
 - **Dependencies:** `TASK-INT-01`
 - **Architectural Reference:** `ADR-004`, `ADR-007`, `ADR-013`

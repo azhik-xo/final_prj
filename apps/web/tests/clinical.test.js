@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import CaregiverPortalPage from '../src/app/caregiver/page';
 import ClinicalAgpPage from '../src/app/clinical/page';
+import { setAuthSession, clearAuthSession } from '../src/lib/auth';
 
 // Mock Next.js navigation hooks
 jest.mock('next/navigation', () => ({
@@ -219,6 +220,19 @@ beforeEach(() => {
 });
 
 describe('Caregiver Oversight Portal Page (apps/web/src/app/caregiver/page.js)', () => {
+  beforeEach(() => {
+    setAuthSession('test_cg_jwt', {
+      id: 'usr_sim_cg_01',
+      name: 'Jane Doe (Caregiver)',
+      email: 'caregiver@glucoguard.sim',
+      role: 'caregiver'
+    });
+  });
+
+  afterEach(() => {
+    clearAuthSession();
+  });
+
   it('renders caregiver portal header, patient roster cards, and metrics', async () => {
     render(<CaregiverPortalPage />);
 
@@ -299,6 +313,36 @@ describe('Caregiver Oversight Portal Page (apps/web/src/app/caregiver/page.js)',
 });
 
 describe('Doctor / Clinical AGP Portal Page (apps/web/src/app/clinical/page.js)', () => {
+  beforeEach(() => {
+    setAuthSession('test_doc_jwt', {
+      id: 'usr_sim_doc_01',
+      name: 'Dr. Evelyn Reed, MD',
+      email: 'doctor@glucoguard.sim',
+      role: 'doctor'
+    });
+  });
+
+  afterEach(() => {
+    clearAuthSession();
+  });
+
+  it('blocks patient role from /clinical with RBAC restriction screen', async () => {
+    setAuthSession('test_pat_jwt', {
+      id: 'usr_sim_pat_01',
+      name: 'Alex Morgan',
+      email: 'patient@glucoguard.sim',
+      role: 'patient'
+    });
+
+    render(<ClinicalAgpPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Access Restricted (RBAC)')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: /Sign In \/ Switch Account/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sign In as Doctor/i })).toBeInTheDocument();
+  });
+
   it('renders AGP summary cards, TIR stacked meter, and 24-hour percentile curve', async () => {
     render(<ClinicalAgpPage />);
 

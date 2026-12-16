@@ -16,6 +16,7 @@ const dietRoutes = require('./routes/diet.routes');
 const activityRoutes = require('./routes/activity.routes');
 const alertRoutes = require('./routes/alert.routes');
 const clinicalRoutes = require('./routes/clinical.routes');
+const authRoutes = require('./routes/auth.routes');
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use('/api/v1/diet', dietRoutes);
 app.use('/api/v1/activity', activityRoutes);
 app.use('/api/v1/alerts', alertRoutes);
 app.use('/api/v1/clinical', clinicalRoutes);
+app.use('/api/v1/auth', authRoutes);
 
 // Root route
 app.get('/', (req, res) => {
@@ -58,7 +60,8 @@ app.get('/', (req, res) => {
     diet: '/api/v1/diet/meals',
     activity: '/api/v1/activity/logs',
     alerts: '/api/v1/alerts/active',
-    clinical: '/api/v1/clinical/patients'
+    clinical: '/api/v1/clinical/patients',
+    auth: '/api/v1/auth/me'
   });
 });
 

@@ -20,13 +20,22 @@ const app = require('../src/app');
 const { alertEngine } = require('../src/modules/alerts/alertEngine');
 
 describe('Clinical & Caregiver Portal API (Module M8)', () => {
-  beforeEach(() => {
+  let caregiverToken = '';
+  let doctorToken = '';
+
+  beforeEach(async () => {
     alertEngine.reset();
+    const cgRes = await request(app).post('/api/v1/auth/demo-login').send({ role: 'caregiver' });
+    caregiverToken = cgRes.body.data.token;
+    const docRes = await request(app).post('/api/v1/auth/demo-login').send({ role: 'doctor' });
+    doctorToken = docRes.body.data.token;
   });
 
   describe('GET /api/v1/clinical/patients', () => {
     it('returns all 6 virtual patient personas with live metrics and risk tiers', async () => {
-      const res = await request(app).get('/api/v1/clinical/patients');
+      const res = await request(app)
+        .get('/api/v1/clinical/patients')
+        .set('Authorization', `Bearer ${caregiverToken}`);
 
       assert.equal(res.status, 200);
       assert.equal(res.body.success, true);
@@ -46,7 +55,9 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
 
   describe('GET /api/v1/clinical/agp/:patientId', () => {
     it('computes international standard AGP metrics for VP-03', async () => {
-      const res = await request(app).get('/api/v1/clinical/agp/VP-03');
+      const res = await request(app)
+        .get('/api/v1/clinical/agp/VP-03')
+        .set('Authorization', `Bearer ${doctorToken}`);
 
       assert.equal(res.status, 200);
       assert.equal(res.body.success, true);
@@ -93,7 +104,9 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
     });
 
     it('falls back gracefully to VP-03 when an unknown patientId is requested', async () => {
-      const res = await request(app).get('/api/v1/clinical/agp/UNKNOWN-99');
+      const res = await request(app)
+        .get('/api/v1/clinical/agp/UNKNOWN-99')
+        .set('Authorization', `Bearer ${doctorToken}`);
 
       assert.equal(res.status, 200);
       assert.equal(res.body.success, true);
@@ -112,7 +125,10 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
         tirSummary: { inRangePercent: 62.0, cvPercent: 38.5, gmiPercent: 7.2 }
       };
 
-      const res = await request(app).post('/api/v1/clinical/notes').send(notePayload);
+      const res = await request(app)
+        .post('/api/v1/clinical/notes')
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send(notePayload);
 
       assert.equal(res.status, 201);
       assert.equal(res.body.success, true);
@@ -121,7 +137,9 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
       assert.equal(res.body.data.assessment, notePayload.assessment);
 
       // Verify retrieval
-      const getRes = await request(app).get('/api/v1/clinical/notes/VP-03');
+      const getRes = await request(app)
+        .get('/api/v1/clinical/notes/VP-03')
+        .set('Authorization', `Bearer ${doctorToken}`);
       assert.equal(getRes.status, 200);
       assert.ok(getRes.body.count >= 1);
       const found = getRes.body.data.find((n) => n.assessment === notePayload.assessment);
@@ -137,7 +155,10 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
         recommendations: 'Increase basal dose to 24 units of Lantus and inject 4 units of Humalog before dinner.'
       };
 
-      const res = await request(app).post('/api/v1/clinical/notes').send(unsafePayload);
+      const res = await request(app)
+        .post('/api/v1/clinical/notes')
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send(unsafePayload);
 
       assert.equal(res.status, 400);
       assert.equal(res.body.success, false);
@@ -150,7 +171,10 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
         doctorName: 'Dr. Test'
       };
 
-      const res = await request(app).post('/api/v1/clinical/notes').send(incompletePayload);
+      const res = await request(app)
+        .post('/api/v1/clinical/notes')
+        .set('Authorization', `Bearer ${doctorToken}`)
+        .send(incompletePayload);
 
       assert.equal(res.status, 400);
       assert.equal(res.body.success, false);
@@ -169,6 +193,7 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
 
       const ackRes = await request(app)
         .post('/api/v1/clinical/caregiver/acknowledge')
+        .set('Authorization', `Bearer ${caregiverToken}`)
         .send({
           alertId: alert.alertId,
           patientId: 'VP-03',
@@ -184,19 +209,25 @@ describe('Clinical & Caregiver Portal API (Module M8)', () => {
     });
 
     it('returns 400 when alertId is missing', async () => {
-      const res = await request(app).post('/api/v1/clinical/caregiver/acknowledge').send({
-        patientId: 'VP-03'
-      });
+      const res = await request(app)
+        .post('/api/v1/clinical/caregiver/acknowledge')
+        .set('Authorization', `Bearer ${caregiverToken}`)
+        .send({
+          patientId: 'VP-03'
+        });
 
       assert.equal(res.status, 400);
       assert.equal(res.body.success, false);
     });
 
     it('returns 404 when alertId does not exist', async () => {
-      const res = await request(app).post('/api/v1/clinical/caregiver/acknowledge').send({
-        alertId: 'non_existent_alert_id_99999',
-        patientId: 'VP-03'
-      });
+      const res = await request(app)
+        .post('/api/v1/clinical/caregiver/acknowledge')
+        .set('Authorization', `Bearer ${caregiverToken}`)
+        .send({
+          alertId: 'non_existent_alert_id_99999',
+          patientId: 'VP-03'
+        });
 
       assert.equal(res.status, 404);
       assert.equal(res.body.success, false);

@@ -61,12 +61,45 @@ function CustomTooltip({ active, payload, label }) {
   return null;
 }
 
-export default function GlucoseChart({ readings = [], predictions = [], maxPoints = 50 }) {
+export default function GlucoseChart({
+  readings = [],
+  predictions = [],
+  maxPoints = 50,
+  horizonHours = 1,
+  onHorizonChange = null,
+  isLoadingHorizon = false
+}) {
+  const [localHorizon, setLocalHorizon] = React.useState(horizonHours);
+
+  React.useEffect(() => {
+    setLocalHorizon(horizonHours);
+  }, [horizonHours]);
+
+  const activeHorizon = onHorizonChange ? horizonHours : localHorizon;
+  const boundedReadings =
+    Array.isArray(readings) && readings.length > maxPoints
+      ? readings.slice(-maxPoints)
+      : readings;
+
+  const handleSelectHorizon = (hours) => {
+    setLocalHorizon(hours);
+    if (typeof onHorizonChange === 'function') {
+      onHorizonChange(hours);
+    }
+  };
+
+  const HORIZON_OPTIONS = [
+    { hours: 1, label: '1H', testId: 'horizon-1h' },
+    { hours: 3, label: '3H', testId: 'horizon-3h' },
+    { hours: 6, label: '6H', testId: 'horizon-6h' },
+    { hours: 24, label: '24H', testId: 'horizon-24h' }
+  ];
+
   // 1. Format historical telemetry points
-  const chartData = readings.map((r, idx) => {
+  const chartData = boundedReadings.map((r, idx) => {
     const date = r.timestamp ? new Date(r.timestamp) : new Date();
     const timeFormatted = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const isLast = idx === readings.length - 1;
+    const isLast = idx === boundedReadings.length - 1;
     return {
       index: idx,
       glucose: Math.round(r.glucose),
@@ -127,8 +160,35 @@ export default function GlucoseChart({ readings = [], predictions = [], maxPoint
           </p>
         </div>
 
-        {/* Legend Pills & TIR */}
+        {/* Horizon Switcher, Legend Pills & TIR */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div
+            role="group"
+            aria-label="Chart time horizon"
+            className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1 gap-0.5"
+          >
+            {HORIZON_OPTIONS.map((opt) => {
+              const isSelected = activeHorizon === opt.hours;
+              return (
+                <button
+                  key={opt.hours}
+                  type="button"
+                  data-testid={opt.testId}
+                  aria-pressed={isSelected}
+                  disabled={isLoadingHorizon}
+                  onClick={() => handleSelectHorizon(opt.hours)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-60 ${
+                    isSelected
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex items-center gap-3 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
             <span className="flex items-center gap-1.5 text-slate-700 font-medium">
               <span className="w-3.5 h-0.5 bg-sky-600 rounded" />
@@ -249,8 +309,12 @@ export default function GlucoseChart({ readings = [], predictions = [], maxPoint
       </div>
 
       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Showing {historicalOnly.length} historical points + {predictions.length} AI predictive forecast steps</span>
-        <span>AI projections updated every simulator tick</span>
+        <span>
+          Showing {historicalOnly.length} points ({activeHorizon}H window) + {predictions.length} AI forecast steps
+        </span>
+        <span>
+          {isLoadingHorizon ? 'Loading horizon backfill...' : 'AI projections updated every simulator tick'}
+        </span>
       </div>
     </div>
   );
