@@ -858,3 +858,44 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - `TASK-UI-PHASE2` (Phase 2 Visual-First Overhaul across Diet, Workout, Emergency, Caregiver, and Doctor AGP Portals)
 
 ---
+
+### REV-014: Recharts Blank Graph Height Collapse Hotfix (GlucoseChart + Simulator Lab)
+- **TASK ID:** `TASK-UI-CHART-FIX`
+- **MODULE:** M3 (Patient Dashboard & Simulation Lab Charts)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Replaced collapsing `flex-1` (`flex-basis: 0%`) + `height="100%"` in `apps/web/src/components/GlucoseChart.jsx` with `shrink-0` and explicit numeric `<ResponsiveContainer width="100%" height={300}>`
+- [x] Removed redundant outer bordered card wrapping `<GlucoseChart />` in `apps/web/src/app/simulator/page.js` while keeping `Real-Time Telemetry Stream` and `Latest:` metric pill cleanly intact
+- [x] Added regression unit test in `apps/web/tests/page.test.js` verifying `300px` rendered container height and absence of `flex-1`
+- [x] Automated tests & production build passing cleanly across all checks (`65` Web Jest + `85` API tests, `12/12` Next.js static routes built cleanly, `0` emojis)
+
+**Files reviewed:**
+- `apps/web/src/components/GlucoseChart.jsx`
+- `apps/web/src/app/simulator/page.js`
+- `apps/web/tests/page.test.js`
+- `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/web test`: 65 passed, 0 failed across 7 suites.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes built cleanly.
+- `npm.cmd --prefix apps/api test`: 85 passed, 0 failed across 28 suites.
+- Zero-emoji scan (`apps/web/src`): 0 Unicode emojis found.
+
+**Findings:**
+- Passing numeric `height={300}` alongside percentage `width="100%"` to Recharts `<ResponsiveContainer>` ensures consistent 300px height calculation across all CSS Flexbox and Grid ancestors without triggering Recharts dimension warnings.
+
+**Security concerns:**
+- None.
+
+**Missing functionality:**
+- None.
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-UI-CHART-FIX` is formally **APPROVED**.
+
+---
