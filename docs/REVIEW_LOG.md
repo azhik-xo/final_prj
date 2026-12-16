@@ -739,3 +739,62 @@ This log tracks all formal code and architectural reviews conducted by the **Sup
 - All core milestones and implementation tasks in the GlucoGuard project are now complete and approved.
 
 ---
+
+### REV-012: Option A Hardening Suite — Role-Based Access Control, Interactive SOS Map & Multi-Horizon Telemetry
+- **TASK ID:** `TASK-M8-01`, `TASK-M7-03-MAP`, `TASK-M3-HORIZON`
+- **MODULE:** M8 (Auth & RBAC), M7 (Emergency SOS Map), M3 (Multi-Horizon Telemetry & Buffering)
+- **DATE:** 2026-12-16
+- **REVIEW STATUS:** **APPROVED**
+
+**Requirements checked:**
+- [x] Zero-dependency cryptographic HS256 JWT + salted `scryptSync` password hashing (`apps/api/src/modules/auth/jwt.js`) using Node `node:crypto` with `crypto.timingSafeEqual`
+- [x] Mongoose `User` model & seeded demo store (`patient`, `caregiver`, `doctor`) + `/api/v1/auth` routes (`/register`, `/login`, `/demo-login`, `/me`)
+- [x] Real HTTP `401` (`authenticate`) and `403` (`requireRole`) RBAC enforcement across `/api/v1/clinical/*` routes (`POST /notes` restricted to `doctor`; `GET /patients` and `POST /caregiver/acknowledge` restricted to `caregiver` & `doctor`)
+- [x] Next.js `/login` page (accessible form validation, show password toggle, 1-click Demo Role cards), `NavbarAuthStatus.jsx`, `PrimaryNavLinks.jsx` (`aria-current="page"`), and `RoleGuard.jsx` guarding `/caregiver` & `/clinical` while leaving Patient Dashboard `/` immediately accessible
+- [x] Interactive Simulated SOS Dispatch Map (`apps/web/src/components/SimulatedSosMap.jsx`) integrated into `/emergency` with vector arterial grid, animated ambulance progress along route, ETA distance remaining, zoom/recenter controls, and Vector / OpenStreetMap (or Google Maps Embed) toggle
+- [x] Dashboard Multi-Horizon Switcher (`1H`, `3H`, `6H`, `24H`) backed by `GET /api/v1/cgm/history?hours=X&backfill=true`, plus Socket.IO disconnect-gap buffering notice and automatic resync on reconnect
+- [x] Zero Unicode emojis verified across all `apps/web/src` and `apps/api/src` files; exclusively Lucide React icons used
+- [x] Non-device healthcare simulation boundaries and disclaimers preserved across all new routes, tokens, and map widgets
+- [x] Automated tests & build passing across all stacks (`85` Node API + `61` Web Jest + `31` Pytest = `177/177` passing; `12/12` Next.js static routes built cleanly)
+
+**Files reviewed:**
+- `apps/api/src/modules/auth/jwt.js`
+- `apps/api/src/middleware/auth.middleware.js`
+- `apps/api/src/controllers/auth.controller.js`
+- `apps/api/src/models/user.model.js`
+- `apps/api/src/routes/auth.routes.js`
+- `apps/api/src/routes/clinical.routes.js`
+- `apps/api/src/routes/cgm.routes.js`
+- `apps/api/tests/auth.test.js`, `clinical.test.js`, `e2e.test.js`, `integration.test.js`
+- `apps/web/src/lib/auth.js`
+- `apps/web/src/app/login/page.js`
+- `apps/web/src/components/NavbarAuthStatus.jsx`, `PrimaryNavLinks.jsx`, `RoleGuard.jsx`, `SimulatedSosMap.jsx`, `GlucoseChart.jsx`
+- `apps/web/src/app/layout.js`, `page.js`, `caregiver/page.js`, `clinical/page.js`, `emergency/page.js`
+- `apps/web/tests/auth.test.js`, `clinical.test.js`, `emergency.test.js`, `page.test.js`
+- `docs/DECISIONS.md` (`ADR-013`), `docs/TASKS.md`
+
+**Tests executed:**
+- `npm.cmd --prefix apps/api test`: 85 passed, 0 failed across 28 suites (including `auth.test.js`, `clinical.test.js`, `e2e.test.js`, `integration.test.js`).
+- `npm.cmd --prefix apps/web test`: 61 passed, 0 failed across 7 suites (`auth.test.js`, `clinical.test.js`, `diet.test.js`, `emergency.test.js`, `page.test.js`, `seniorView.test.js`, `workout.test.js`).
+- `services\ai-engine\.venv\Scripts\pytest.exe services\ai-engine\tests`: 31 passed, 0 failed in 3.35s.
+- `npm.cmd --prefix apps/web run build`: Exited code 0; 12/12 static routes built cleanly (`/`, `/_not-found`, `/caregiver`, `/clinical`, `/diet`, `/emergency`, `/login`, `/simulation`, `/simulator`, `/workout`).
+- Zero-emoji scan (`apps/web/src`, `apps/api/src`): 0 emojis found.
+
+**Findings:**
+- Constant-time `crypto.timingSafeEqual` checks on both HS256 signatures and scrypt password buffers prevent timing attacks without external package bloat.
+- Deterministic `synthesizeBackfillReadings` enforces `[40, 400]` mg/dL bounds and `"source": "simulation"` while keeping legacy `history` calls backward compatible.
+- `SimulatedSosMap` works reliably offline or without paid map keys while supporting OpenStreetMap/Google Maps view switching.
+
+**Security concerns:**
+- None. Simulated credentials and temporary HS256 JWT tokens are clearly labeled as educational evaluation aids, and protected clinical routes return strict `401`/`403` responses when unauthorized.
+
+**Missing functionality:**
+- None for Option A scope (`TASK-M8-01`, `TASK-M7-03-MAP`, `TASK-M3-HORIZON`).
+
+**Required corrections:**
+- None.
+
+**Final decision:**
+- `TASK-M8-01`, `TASK-M7-03-MAP`, and `TASK-M3-HORIZON` are formally **APPROVED**.
+
+---
