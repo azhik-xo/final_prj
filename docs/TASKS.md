@@ -54,7 +54,9 @@
 | **`TASK-M7-01`** | **M7** | Critical Glycemic Event & Rapid Drop Detection Rule Engine | `TASK-M2-02` | **BACKLOG** | Developer AI |
 | **`TASK-M7-02`** | **M7** | Two-Tier Patient Acknowledgment Countdown Workflow | `TASK-M7-01`, `TASK-M3-01` | **BACKLOG** | Developer AI |
 | **`TASK-M7-03`** | **M7** | Caregiver Push Notification & Simulated SOS Dispatch | `TASK-M7-02` | **BACKLOG** | Developer AI |
-| **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **BACKLOG** | Developer AI |
+| **`TASK-M8-01`** | **M8** | Role-Based Access Control (Patient, Caregiver, Doctor) | `TASK-M2-02` | **READY** | Developer AI |
+| **`TASK-M7-03-MAP`** | **M7** | Interactive Simulated SOS Dispatch Map UI & Live Route Tracker | `TASK-M7-FULL` | **READY** | Developer AI |
+| **`TASK-M3-HORIZON`** | **M3** | Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering | `TASK-INT-01` | **READY** | Developer AI |
 | **`TASK-M8-02`** | **M8** | Caregiver Patient Roster & Live Status Oversight | `TASK-M8-01`, `TASK-M7-03` | **BACKLOG** | Developer AI |
 | **`TASK-M8-03`** | **M8** | Doctor Clinical AGP Report & Historical Notes Portal | `TASK-M8-01`, `TASK-M3-02` | **BACKLOG** | Developer AI |
 | **`TASK-M9-01`** | **M9** | End-to-End Simulation Testing & Security Audit | All previous | **BACKLOG** | Developer AI |
@@ -439,6 +441,70 @@
   1. Full test suite executes cleanly with 0 failures across all 3 stacks (Python, Node API, Next.js Web).
   2. `README.md` reflects complete documentation of all 8 modules.
   3. Next.js production build exits code 0 with all 11 static routes operational.
+
+### `TASK-M8-01`: Role-Based Access Control (Patient, Caregiver, Doctor)
+- **Module:** M8 (Caregiver & Doctor Clinical Portal / Auth)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-M8-FULL`
+- **Architectural Reference:** `ADR-007`, `ADR-012`, `ADR-013`
+- **Description:**  
+  Implement zero-dependency JWT authentication and Role-Based Access Control (`patient`, `caregiver`, `doctor`) across `apps/api` and `apps/web`:
+  1. **Backend Authentication & RBAC Middleware (`apps/api`):**
+     - Native `node:crypto` HS256 JWT + salted `scryptSync` password helper (`apps/api/src/modules/auth/jwt.js`, `apps/api/src/config/index.js`).
+     - Mongoose `User` model (`apps/api/src/models/user.model.js`) with `name`, `email`, `passwordHash`, `role` (`patient | caregiver | doctor`), `patientId`, `source: 'simulation'`, plus in-memory seeded demo accounts:
+       * `patient@glucoguard.sim` (`Patient@123`, `patient`, `VP-03`)
+       * `caregiver@glucoguard.sim` (`Caregiver@123`, `caregiver`)
+       * `doctor@glucoguard.sim` (`Doctor@123`, `doctor`)
+     - Auth Controller & Routes mounted at `/api/v1/auth` (`POST /register`, `POST /login`, `POST /demo-login`, `GET /me`).
+     - Auth Middleware (`apps/api/src/middleware/auth.middleware.js`): `authenticate` (`401` if missing/invalid Bearer JWT) and `requireRole(...roles)` (`403` if role unauthorized).
+     - Protect clinical routes in `apps/api/src/routes/clinical.routes.js`:
+       * `GET /patients`: `authenticate`, `requireRole('caregiver', 'doctor')`
+       * `GET /agp/:patientId`: `authenticate`, `requireRole('patient', 'caregiver', 'doctor')`
+       * `GET /notes/:patientId`: `authenticate`, `requireRole('patient', 'caregiver', 'doctor')`
+       * `POST /notes`: `authenticate`, `requireRole('doctor')`
+       * `POST /caregiver/acknowledge`: `authenticate`, `requireRole('caregiver', 'doctor')`
+     - Update `apps/api/tests/clinical.test.js` and `apps/api/tests/e2e.test.js` to sign in and attach real Bearer JWTs for Caregiver and Doctor calls, and add `apps/api/tests/auth.test.js` testing registration, login, `401` missing/tampered tokens, and `403` cross-role denial.
+  2. **Frontend Auth, Login Page & RoleGuard (`apps/web`):**
+     - `apps/web/src/lib/auth.js`: Token & user session persistence helpers (`localStorage`) + `getAuthHeaders()` helper.
+     - `apps/web/src/app/login/page.js`: Clean Sign-In / Registration page + 1-click Demo Role Login cards (Patient, Caregiver, Doctor). Zero emojis; Lucide icons only (`Lock`, `ShieldCheck`, `UserCheck`, `Stethoscope`, `Users`, `Activity`, `LogIn`, `UserPlus`, `AlertTriangle`).
+     - `apps/web/src/components/NavbarAuthStatus.jsx`: Client nav control in `apps/web/src/app/layout.js` displaying active user/role badge, Sign Out, or "Sign In" link to `/login`.
+     - `apps/web/src/components/RoleGuard.jsx`: Protects `/caregiver` (`['caregiver', 'doctor']`) and `/clinical` (`['doctor']`). When unauthenticated or wrong role, shows explicit `Access Restricted (RBAC)` screen with `/login` link and 1-click simulation role switch buttons.
+     - Update `apps/web/src/app/caregiver/page.js` and `apps/web/src/app/clinical/page.js` to send `Authorization: Bearer` headers and wrap views in `RoleGuard`.
+     - Add `apps/web/tests/auth.test.js` and update `apps/web/tests/clinical.test.js` to verify both authorized role rendering and `RoleGuard` blocking when signed in as `patient`.
+
+### `TASK-M7-03-MAP`: Interactive Simulated SOS Dispatch Map UI & Live Route Tracker
+- **Module:** M7 (Emergency Response Engine)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-M7-FULL`
+- **Architectural Reference:** `ADR-007`, `ADR-011`, `ADR-013`
+- **Description:**  
+  Upgrade Stage 3 Simulated EMS Dispatch visualization in `/emergency` with an interactive spatial route map:
+  1. **Component `apps/web/src/components/SimulatedSosMap.jsx`:**
+     - Renders an interactive vector geospatial street grid & dispatch route polyline from EMS Base Station (`13.0604° N, 80.2496° E`) to Patient Simulated Location (`activeAlert?.simulatedSos?.coords || { lat: 13.0827, lng: 80.2707 }`).
+     - Animates ambulance marker (`AMB-GLUCO-108`) along route progress derived from ETA (`simulatedEta`), showing distance remaining (km), telemetry pulse rings, and simulated ETA badge.
+     - Interactive map controls: Zoom In (`+`), Zoom Out (`-`), Recenter, and View Mode toggle (`Vector Tactical Map` vs `OpenStreetMap Preview` when online, plus optional Google Maps Embed link/frame if `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is configured).
+     - Strict zero-emoji Lucide icons (`MapPin`, `Ambulance`, `Navigation`, `ZoomIn`, `ZoomOut`, `Crosshair`, `Layers`, `Radio`) + `"SIMULATED GPS TELEMETRY — NO REAL DISPATCH"` badge.
+  2. **Integration in `apps/web/src/app/emergency/page.js`:**
+     - Embed `SimulatedSosMap` inside Stage 3 Simulated EMS Dispatch panel and allow opening interactive map preview directly for testing.
+  3. **Verification:** Expand `apps/web/tests/emergency.test.js` to test `SimulatedSosMap` coordinates, zoom/mode controls, and disclaimer visibility.
+
+### `TASK-M3-HORIZON`: Dashboard Multi-Horizon Switcher (1h/3h/6h/24h) & Telemetry Gap Buffering
+- **Module:** M3 (Real-Time Patient Dashboard)
+- **Status:** **`READY`**
+- **Assignee:** Developer AI
+- **Dependencies:** `TASK-INT-01`
+- **Architectural Reference:** `ADR-004`, `ADR-007`, `ADR-013`
+- **Description:**  
+  Add configurable multi-hour history windows and telemetry connection-gap buffering resilience:
+  1. **Backend History Horizon Support (`apps/api/src/routes/cgm.routes.js`):**
+     - Support optional query parameters `hours` (`1 | 3 | 6 | 24`) and `backfill` (`true | false`) on `GET /api/v1/cgm/history` (up to `500` readings), preserving backward compatibility when `hours` is omitted.
+     - When `backfill=true` and stored points cover less than the requested window, deterministically synthesize realistic prior physiological points for the active persona tagged `"source": "simulation"` so multi-hour charts (`6H`, `24H`) render rich clinical context immediately.
+  2. **Frontend Horizon Switcher & Disconnect Buffering (`apps/web/src/app/page.js`, `apps/web/src/components/GlucoseChart.jsx`):**
+     - Add `1H`, `3H`, `6H`, `24H` timeframe selector buttons inside `GlucoseChart` / Dashboard header (`data-testid="horizon-1h"`, etc.) triggering dynamic history fetches (`hours` + `backfill=true`) and recalculating TIR % across the selected horizon.
+     - Add connection-gap / buffering banner when Socket.IO disconnects after having received telemetry ("Connection Interrupted — Buffering missed window; auto-resync on reconnect"), plus automatic missed-history resync upon Socket.IO reconnect.
+  3. **Verification:** Add backend horizon/backfill assertions in `apps/api/tests/integration.test.js` and frontend timeframe + disconnect-banner tests in `apps/web/tests/page.test.js`.
 
 ### `TASK-M4-FULL`: AI Intelligence Engine: Trend Analytics, Short-Term Forecasting (15/30/45m) & Anomaly Detection
 - **Module:** M4 (AI Intelligence Engine)

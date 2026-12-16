@@ -18,6 +18,7 @@ This document formalizes the key architectural, technical, and safety decisions 
 - [ADR-010: Physical Activity Glycemic Modeling & Clinical Safety Interlocks Protocol](#adr-010-physical-activity-glycemic-modeling--clinical-safety-interlocks-protocol)
 - [ADR-011: Emergency Detection, Multi-Stage Escalation Protocol & Simulated SOS Dispatch](#adr-011-emergency-detection-multi-stage-escalation-protocol--simulated-sos-dispatch)
 - [ADR-012: Multi-Role Clinical Oversight Architecture & Ambulatory Glucose Profile (AGP) Standard](#adr-012-multi-role-clinical-oversight-architecture--ambulatory-glucose-profile-agp-standard)
+- [ADR-013: Role-Based Access Control (RBAC), Interactive SOS Mapping & Multi-Horizon Telemetry](#adr-013-role-based-access-control-rbac-interactive-sos-mapping--multi-horizon-telemetry)
 
 ---
 
@@ -261,3 +262,29 @@ This document formalizes the key architectural, technical, and safety decisions 
 - **Trade-offs:**  
   *Pros:* Aligns with global endocrinology guidelines (ADA/EASD consensus) and demonstrates true multi-stakeholder hospital-grade utility.  
   *Cons:* AGP calculations require sufficient simulated reading density for statistical validity.
+
+
+---
+
+### ADR-013: Role-Based Access Control (RBAC), Interactive SOS Mapping & Multi-Horizon Telemetry
+- **Status:** **APPROVED**
+- **Date:** 2026-12-16
+- **Context:**  
+  Following completion of Modules M1–M8 and E2E verification, three Master Plan usability, security, and demonstration gaps remain:
+  1. Multi-stakeholder clinical portals (`/caregiver`, `/clinical`) currently lack authentication or enforced Role-Based Access Control (`patient`, `caregiver`, `doctor`).
+  2. Emergency Stage 3 SOS Dispatch (`/emergency`) renders static coordinate text without a visual, interactive dispatch map, and relies on external billing keys if Google Maps JS API were mandatory.
+  3. Patient Dashboard (`/` `GlucoseChart`) is fixed to a 50-point window without `1h / 3h / 6h / 24h` time-horizon selection or explicit telemetry buffering status indicators.
+- **Decision:**  
+  1. *Zero-Dependency Cryptographic JWT Authentication & RBAC (`TASK-M8-01`):*  
+     - Implement HS256 JWT signing/verification and salted `crypto.scryptSync` password hashing using Node's native `node:crypto` module (`apps/api/src/modules/auth/`).
+     - Define `User` Mongoose schema + deterministic in-memory demo store seeded with 3 educational accounts (`patient`, `caregiver`, `doctor`).
+     - Enforce `authenticate` (`401` on missing/invalid token) and `requireRole(...roles)` (`403` on unauthorized role) on clinical oversight and remote acknowledgment routes (`/api/v1/clinical/*`), while maintaining mandatory `"source": "simulation"` on all auth/user responses.
+     - Provide a clean `/login` portal + persistent header role switcher + `RoleGuard` wrapper for `/caregiver` and `/clinical`.
+  2. *Hybrid Interactive Simulated SOS Dispatch Map (`TASK-M7-03-MAP`):*  
+     - Build `SimulatedSosMap.jsx` featuring an interactive SVG arterial street-grid & route polyline between EMS Dispatch Base and the patient's simulated location (`13.0827° N, 80.2707° E`), animated unit marker synchronized to ETA countdown, zoom/recenter controls, and optional online Google Maps / OpenStreetMap external link/embed when configured—guaranteeing 100% reliability even offline or without API keys.
+  3. *Time-Horizon Selector & Connection Gap Buffering (`TASK-M3-HORIZON`):*  
+     - Extend `GET /api/v1/cgm/history` with `hours` (`1`, `3`, `6`, `24`) filtering and optional deterministic historical backfill (`backfill=true`) for sparse simulation windows.
+     - Add `1H / 3H / 6H / 24H` selector pills to `GlucoseChart.jsx` / `page.js` and a resilient disconnect-buffering status & auto-resync handler on Socket.IO reconnection.
+- **Trade-offs:**  
+  *Pros:* Zero fragile external npm/billing dependencies, authentic HTTP `401`/`403` security enforcement, deterministic tests, smooth demo experience.  
+  *Cons:* Demo Quick-Switch requires explicit academic disclaimer clarifying simulation role credentials.
